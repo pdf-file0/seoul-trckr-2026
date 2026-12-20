@@ -916,8 +916,13 @@ function rdOnOri(e){let h=null;if(typeof e.webkitCompassHeading==='number'&&isFi
  const ang=(screen.orientation&&typeof screen.orientation.angle==='number')?screen.orientation.angle:(typeof window.orientation==='number'?window.orientation:0);h=(h+ang+360)%360;RD.raw=h;if(RD.hd==null)RD.hd=h;RD.ok=true;RD.srcN='COMPASS'}
 function rdStart(){if(RD.asked)return;RD.asked=true;
  const go=()=>{window.addEventListener('deviceorientationabsolute',rdOnOri,true);window.addEventListener('deviceorientation',rdOnOri,true)};
- try{if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){DeviceOrientationEvent.requestPermission().then(r=>{if(r==='granted'){go();toast('COMPASS ON')}else{RD.asked=false;toast('COMPASS BLOCKED. DRAG RADAR TO TURN',3200)}}).catch(()=>{RD.asked=false;toast('COMPASS BLOCKED. DRAG RADAR TO TURN',3200)})}else go()}catch(e){RD.asked=false}}
+ try{if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){DeviceOrientationEvent.requestPermission().then(r=>{if(r==='granted'){go();toast('COMPASS ON')}else{RD.asked=false;toast((window.top===window.self?'COMPASS OFF. SETTINGS > SAFARI > MOTION ACCESS, THEN RELOAD':'COMPASS BLOCKED. DRAG RADAR TO TURN'),3600)}}).catch(()=>{RD.asked=false;toast((window.top===window.self?'COMPASS OFF. SETTINGS > SAFARI > MOTION ACCESS, THEN RELOAD':'COMPASS BLOCKED. DRAG RADAR TO TURN'),3600)})}else go()}catch(e){RD.asked=false}}
 if(!(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'))rdStart();
+/* Outside Claude's frame (own site / home-screen app), ask for the compass on the very first tap anywhere: iOS only shows its prompt after a tap. Inside the frame it is always refused, so don't nag there. */
+(function(){let top=true;try{top=window.top===window.self}catch(e){top=false}
+ if(!top||!(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'))return;
+ const once=()=>{if(!RD.ok)rdStart();window.removeEventListener('touchend',once,true);window.removeEventListener('click',once,true)};
+ window.addEventListener('touchend',once,true);window.addEventListener('click',once,true)})();
 (function(){const el=$('radar');let st=null,moved=0;const ang=e=>{const r=el.getBoundingClientRect();return Math.atan2(e.clientY-(r.top+r.height/2),e.clientX-(r.left+r.width/2))*180/Math.PI};
  el.addEventListener('pointerdown',e=>{st={a:ang(e),h:RD.man!=null?RD.man:(RD.hd||0),t:Date.now()};moved=0;try{el.setPointerCapture(e.pointerId)}catch(_){}});
  el.addEventListener('pointermove',e=>{if(!st)return;const d=ang(e)-st.a;moved=Math.max(moved,Math.abs(((d+540)%360)-180));if(moved>8&&!RD.ok){RD.drag=true;RD.man=((st.h-d)%360+360)%360;RD.hd=RD.man}});
