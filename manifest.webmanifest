@@ -1,0 +1,16 @@
+{
+  "name": "Seoul Tracker",
+  "short_name": "Seoul Trkr",
+  "description": "Pixel mini map of Seoul: where you are, your next stop and nearby picks.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#040915",
+  "theme_color": "#07102a",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
