@@ -405,6 +405,8 @@ const PL=[
 ['seoulland','fun','Seoul Land','"Every Day Merry Christmas" to Dec 31 per the events post. Seoul Grand Park Stn, Line 4. Potential plan.',37.43416,127.02013,'서울랜드'],
 ['ttuk','fun','Ttukseom Christmas market','Dec 24 to 27, free entry. Under Cheongdam Bridge and in the J-Bug building. Hangang Park lists 13:00 to 21:00, the city festival sheet says 14:00 to 21:00.',37.52935,127.06996,'Ttukseom Hangang Park Christmas market Cheongdam Bridge'],
 ['sled','fun','Ttukseom sledding hill','Dec 18 to Feb 14, 09:00 to 17:00, slope shut 12:00 to 12:45 for grooming. ₩6,000, sled included. Inside the outdoor pool area, Jayang Stn (Line 7) exit 2, about 5 min. Shuts on bad air days.',37.5299711,127.0668739,'Ttukseom Hangang Park sledding hill'],
+['lwadv','fun','Lotte World Adventure','Indoor park plus outdoor Magic Island, 240 Olympic-ro. Official hours 10:00 to 22:00, entry ends an hour before close. Magic Island rides can pause below 0°C or in strong wind. Parade 14:00 and 20:00, Play with Santa 16:30 weekends, castle lights 20:40. Gate ₩64,000; foreigner tickets online cost less and need your passport. Jamsil Stn exit 4.',37.5110880,127.0982822,'롯데월드 어드벤처'],
+['pcb1','fun','B one PC cafe (Jayang-dong)','PC cafe you went to after the Han River on Dec 25. Best match for "B1" near Ttukseom: 14 Jayang-ro 15-gil. Another Bione branch sits at 43 Gunja-ro near Konkuk Univ.',37.5358361,127.0825853,'B one pc방 자양로15길 14'],
 ['lottew','fun','Lotte World Tower Christmas market','Lotte Town Christmas Market, World Park lawn by Lotte World Tower, to Jan 3, daily 11:30 to 22:00. Light show at 18:00, 19:00, 20:00 and 21:00. Free entry but expect a queue; a ₩15,000 Naver Fast Pass skips it. Jamsil Stn. Pairs with Seokchon Luminarie and the Lotte World rink.',37.5131,127.10343,'롯데타운 크리스마스 마켓 월드파크'],
 ['cake','club','Cakeshop','Itaewon. Hip-hop and electronic.',37.53391,126.98883,'Cakeshop Itaewon'],
 ['faust','club','Faust','Itaewon techno, 3rd floor. Fri and Sat from 11 PM, busiest midnight to 3 AM.',37.53401,126.99453,'Faust 보광로60길 7 Itaewon'],
@@ -495,15 +497,11 @@ function ev(s,e,p,l){EV.push({s,e,p,l})}
  ev(T(y,12,24,17,15),T(y,12,24,20,30),'gwang','Gwanghwamun Christmas market + light show, dinner at the market');
  ev(T(y,12,24,20,50),T(y,12,24,22,15),'lantern','Cheonggyecheon lanterns, enter at Samilgyo Bridge');
  ev(T(y,12,24,22,45),T(y,12,24,23,15),'home','Home');
- ev(T(y,12,25,16,0),T(y,12,25,16,50),'sled','Sledding at Ttukseom, ₩6,000, slope shuts 17:00');
- ev(T(y,12,25,16,50),T(y,12,25,18,0),'ttuk','Christmas market, ramyeon by the river, sunset around 17:15');
- ev(T(y,12,25,18,45),T(y,12,25,19,45),'rink','Seoul Plaza rink, then Santa Village in City Hall B1 (to 22:00)');
- ev(T(y,12,25,20,0),T(y,12,25,20,50),'gwang','Dinner at Gwanghwamun market + light show');
- ev(T(y,12,25,21,0),T(y,12,25,22,15),'lantern','Cheonggyecheon lanterns, enter at Samilgyo Bridge');
- ev(T(y,12,25,22,45),T(y,12,25,23,15),'home','Home');
- ev(T(y,12,26,13,0),T(y,12,26,14,0),'tamseong','Tamburins Seongsu flagship');
- ev(T(y,12,26,14,15),T(y,12,26,16,30),'haus','Haus Nowhere: Gemini glasses try-on, Tamburins, Nudake');
- ev(T(y,12,26,17,0),T(y,12,26,17,30),'home','Home');
+ ev(T(y,12,25,16,0),T(y,12,25,18,30),'ttuk','Done: Han River at Ttukseom, viewing platform and Christmas market');
+ ev(T(y,12,25,18,45),T(y,12,25,21,30),'pcb1','Done: PC cafe near the park (B one, Jayang-dong)');
+ ev(T(y,12,25,22,0),T(y,12,25,22,30),'home','Home');
+ ev(T(y,12,26,10,0),T(y,12,26,21,30),'lwadv','Lotte World all day: park 10:00 to 22:00, parade 14:00 and 20:00, castle lights 20:40');
+ ev(T(y,12,26,22,15),T(y,12,26,22,45),'home','Home');
  ev(T(y,12,29,7,20),T(y,12,29,7,37),'ysn','Tentative: KTX 07:37 to Gwangju (skipping class)');
  ev(T(y,12,29,10,5),T(y,12,29,12,30),'pkmnmus','Tentative: Pokémon Fossil Museum, 11:00 session');
  ev(T(y,12,29,13,15),T(y,12,29,13,30),'gjsj','Tentative: KTX back to Yongsan');
@@ -622,6 +620,7 @@ const PLL=id=>[PLACES[id].lat,PLACES[id].lng];
 const ARX=['Incheon Airport T1','~Airport Cargo Terminal','~Unseo','~Yeongjong',"~Cheongna Int'l City",'~Geomam','~Gyeyang','~Gimpo Airport','~Magongnaru','~Digital Media City','~Hongik Univ.','~Gongdeok','Seoul Stn'];
 const AREXLINE=ARX.map(n=>SD[n[0]==='~'?n.slice(1):n]);
 const AXN='Nonstop to Seoul Stn, reserved seats, a train about every 20 to 40 min. The all-stop train takes about 59 min.';
+Object.assign(SD,{'Guui':[37.53719,127.08584],'Gangbyeon':[37.53535,127.09461],'Jamsillaru':[37.52078,127.10345],'Jamsil':[37.51326,127.10013]});
 Object.assign(SD,{'Euljiro 4-ga':[37.56669,126.99799],'Euljiro 3-ga':[37.56629,126.99105],'Euljiro 1-ga':[37.56607,126.98268]});
 const toTtuk=(id,nm)=>[walkS(5,PLL('home'),SD['Changsin'],'Changsin Stn','Home'),rail('l6',['Changsin','Dongmyo','Sindang'],4,3,'Line 6 toward Eungam. Get off at Sindang.'),rail('l2',['Sindang','Sangwangsimni','Wangsimni','Hanyang Univ.','Ttukseom','Seongsu','Konkuk Univ.'],13,4,'Change to Line 2 toward Seongsu. Get off at Konkuk Univ.'),rail('l7',['Konkuk Univ.','Jayang'],2,6,'Change to Line 7 toward Cheongdam, one stop to Jayang.'),walkS(5,SD['Jayang'],PLL(id),nm,'Jayang Stn')];
 const RT={
@@ -632,6 +631,9 @@ const RT={
  'home>sled':()=>toTtuk('sled','Sledding hill'),
  'home>ttuk':()=>toTtuk('ttuk','Christmas market'),
  'ttuk>rink':()=>[walkS(5,PLL('ttuk'),SD['Jayang'],'Jayang Stn','Christmas market'),rail('l7',['Jayang','Konkuk Univ.'],2,4,'Line 7 toward Jangam, one stop to Konkuk Univ.'),rail('l2',['Konkuk Univ.','Seongsu','Ttukseom','Hanyang Univ.','Wangsimni','Sangwangsimni','Sindang','DDP','Euljiro 4-ga','Euljiro 3-ga','Euljiro 1-ga','City Hall'],24,4,'Change to Line 2 toward Seongsu and City Hall. Get off at City Hall.'),walkS(4,SD['City Hall'],PLL('rink'),'Seoul Plaza ice rink','City Hall Stn exit 5')],
+ 'ttuk>pcb1':()=>[walkS(18,PLL('ttuk'),PLL('pcb1'),'B one PC cafe','Christmas market')],
+ 'pcb1>home':()=>[walkS(14,PLL('pcb1'),SD['Konkuk Univ.'],'Konkuk Univ. Stn','B one PC cafe'),rail('l2',['Konkuk Univ.','Seongsu','Ttukseom','Hanyang Univ.','Wangsimni','Sangwangsimni','Sindang'],13,4,'Line 2 toward Wangsimni. Get off at Sindang.'),rail('l6',['Sindang','Dongmyo','Changsin'],4,3,'Change to Line 6 toward Bonghwasan. Get off at Changsin.'),walkS(5,SD['Changsin'],PLL('home'),'Home','Changsin Stn')],
+ 'home>lwadv':()=>[walkS(5,PLL('home'),SD['Changsin'],'Changsin Stn','Home'),rail('l6',['Changsin','Dongmyo','Sindang'],4,3,'Line 6 toward Eungam. Get off at Sindang.'),rail('l2',['Sindang','Sangwangsimni','Wangsimni','Hanyang Univ.','Ttukseom','Seongsu','Konkuk Univ.','Guui','Gangbyeon','Jamsillaru','Jamsil'],21,4,'Change to Line 2 toward Seongsu and Jamsil. Get off at Jamsil.'),walkS(5,SD['Jamsil'],PLL('lwadv'),'Lotte World Adventure','Jamsil Stn exit 4')],
  'ttuk>gamja':()=>[walkS(5,PLL('ttuk'),SD['Jayang'],'Jayang Stn','Christmas market'),rail('l7',['Jayang','Konkuk Univ.'],2,4,'Line 7 toward Jangam, one stop to Konkuk Univ.'),rail('l2',['Konkuk Univ.','Seongsu'],2,4,'Change to Line 2 toward Seongsu. Get off at Seongsu.'),walkS(4,SD['Seongsu'],PLL('gamja'),'Somunnan Seongsu Gamjatang','Seongsu Stn')],
  'home>tamseong':()=>[walkS(5,PLL('home'),SD['Changsin'],'Changsin Stn','Home'),rail('l6',['Changsin','Dongmyo','Sindang'],4,3,'Line 6 toward Eungam. Get off at Sindang.'),rail('l2',['Sindang','Sangwangsimni','Wangsimni','Hanyang Univ.','Ttukseom','Seongsu'],11,4,'Change to Line 2 toward Seongsu. Get off at Seongsu.'),walkS(3,SD['Seongsu'],PLL('tamseong'),'Tamburins Seongsu','Seongsu Stn')],
  'haus>home':()=>[walkS(11,PLL('haus'),SD['Seongsu'],'Seongsu Stn','Haus Nowhere Seoul'),rail('l2',['Seongsu','Ttukseom','Hanyang Univ.','Wangsimni','Sangwangsimni','Sindang'],11,4,'Line 2 toward City Hall. Get off at Sindang.'),rail('l6',['Sindang','Dongmyo','Changsin'],4,3,'Change to Line 6 toward Bonghwasan. Get off at Changsin.'),walkS(5,SD['Changsin'],PLL('home'),'Home','Changsin Stn')],
