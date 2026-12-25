@@ -494,9 +494,12 @@ function ev(s,e,p,l){EV.push({s,e,p,l})}
  ev(T(y,12,24,17,15),T(y,12,24,20,30),'gwang','Gwanghwamun Christmas market + light show, dinner at the market');
  ev(T(y,12,24,20,50),T(y,12,24,22,15),'lantern','Cheonggyecheon lanterns, enter at Samilgyo Bridge');
  ev(T(y,12,24,22,45),T(y,12,24,23,15),'home','Home');
- ev(T(y,12,25,12,50),T(y,12,25,15,0),'sled','Sledding at Ttukseom, ₩6,000');
- ev(T(y,12,25,15,0),T(y,12,25,17,30),'ttuk','Christmas market under Cheongdam Bridge');
-  ev(T(y,12,25,18,0),T(y,12,25,19,30),'gamja','Dinner: Somunnan Seongsu Gamjatang, 24h');
+ ev(T(y,12,25,16,0),T(y,12,25,16,50),'sled','Sledding at Ttukseom, ₩6,000, slope shuts 17:00');
+ ev(T(y,12,25,16,50),T(y,12,25,18,0),'ttuk','Christmas market, ramyeon by the river, sunset around 17:15');
+ ev(T(y,12,25,18,45),T(y,12,25,19,45),'rink','Seoul Plaza rink, then Santa Village in City Hall B1 (to 22:00)');
+ ev(T(y,12,25,20,0),T(y,12,25,20,50),'gwang','Dinner at Gwanghwamun market + light show');
+ ev(T(y,12,25,21,0),T(y,12,25,22,15),'lantern','Cheonggyecheon lanterns, enter at Samilgyo Bridge');
+ ev(T(y,12,25,22,45),T(y,12,25,23,15),'home','Home');
  ev(T(y,12,26,13,0),T(y,12,26,14,0),'tamseong','Tamburins Seongsu flagship');
  ev(T(y,12,26,14,15),T(y,12,26,16,30),'haus','Haus Nowhere: Gemini glasses try-on, Tamburins, Nudake');
  ev(T(y,12,26,17,0),T(y,12,26,17,30),'home','Home');
@@ -618,6 +621,7 @@ const PLL=id=>[PLACES[id].lat,PLACES[id].lng];
 const ARX=['Incheon Airport T1','~Airport Cargo Terminal','~Unseo','~Yeongjong',"~Cheongna Int'l City",'~Geomam','~Gyeyang','~Gimpo Airport','~Magongnaru','~Digital Media City','~Hongik Univ.','~Gongdeok','Seoul Stn'];
 const AREXLINE=ARX.map(n=>SD[n[0]==='~'?n.slice(1):n]);
 const AXN='Nonstop to Seoul Stn, reserved seats, a train about every 20 to 40 min. The all-stop train takes about 59 min.';
+Object.assign(SD,{'Euljiro 4-ga':[37.56669,126.99799],'Euljiro 3-ga':[37.56629,126.99105],'Euljiro 1-ga':[37.56607,126.98268]});
 const toTtuk=(id,nm)=>[walkS(5,PLL('home'),SD['Changsin'],'Changsin Stn','Home'),rail('l6',['Changsin','Dongmyo','Sindang'],4,3,'Line 6 toward Eungam. Get off at Sindang.'),rail('l2',['Sindang','Sangwangsimni','Wangsimni','Hanyang Univ.','Ttukseom','Seongsu','Konkuk Univ.'],13,4,'Change to Line 2 toward Seongsu. Get off at Konkuk Univ.'),rail('l7',['Konkuk Univ.','Jayang'],2,6,'Change to Line 7 toward Cheongdam, one stop to Jayang.'),walkS(5,SD['Jayang'],PLL(id),nm,'Jayang Stn')];
 const RT={
  'home>ysn':()=>[walkS(5,PLL('home'),SD['Changsin'],'Changsin Stn','Home'),rail('l6',['Changsin','Dongmyo'],2,3,'Line 6 toward Eungam, one stop to Dongmyo.'),rail('l1',['Dongmyo','~Jongno 5-ga','~Jongno 3-ga','~Jonggak','~City Hall','~Seoul Stn','~Namyeong','Yongsan'],17,5,'Change to Line 1 toward Incheon or Seodongtan. Get off at Yongsan.'),walkS(5,SD['Yongsan'],PLL('ysn'),'KTX platform','Yongsan Stn')],
@@ -626,6 +630,7 @@ const RT={
  'gjsj>home':()=>[rail('ktx',['Gwangju Songjeong','Yongsan'],115,0,'KTX back to Yongsan. Pick a train on Korail; the last leaves 22:24.'),rail('l1',['Yongsan','~Namyeong','~Seoul Stn','~City Hall','~Jonggak','~Jongno 3-ga','~Jongno 5-ga','Dongmyo'],17,5,'Line 1 toward Uijeongbu or Soyosan. Get off at Dongmyo.'),rail('l6',['Dongmyo','Changsin'],2,3,'Line 6 toward Sinnae, one stop.'),walkS(5,SD['Changsin'],PLL('home'),'Home','Changsin Stn')],
  'home>sled':()=>toTtuk('sled','Sledding hill'),
  'home>ttuk':()=>toTtuk('ttuk','Christmas market'),
+ 'ttuk>rink':()=>[walkS(5,PLL('ttuk'),SD['Jayang'],'Jayang Stn','Christmas market'),rail('l7',['Jayang','Konkuk Univ.'],2,4,'Line 7 toward Jangam, one stop to Konkuk Univ.'),rail('l2',['Konkuk Univ.','Seongsu','Ttukseom','Hanyang Univ.','Wangsimni','Sangwangsimni','Sindang','DDP','Euljiro 4-ga','Euljiro 3-ga','Euljiro 1-ga','City Hall'],24,4,'Change to Line 2 toward Seongsu and City Hall. Get off at City Hall.'),walkS(4,SD['City Hall'],PLL('rink'),'Seoul Plaza ice rink','City Hall Stn exit 5')],
  'ttuk>gamja':()=>[walkS(5,PLL('ttuk'),SD['Jayang'],'Jayang Stn','Christmas market'),rail('l7',['Jayang','Konkuk Univ.'],2,4,'Line 7 toward Jangam, one stop to Konkuk Univ.'),rail('l2',['Konkuk Univ.','Seongsu'],2,4,'Change to Line 2 toward Seongsu. Get off at Seongsu.'),walkS(4,SD['Seongsu'],PLL('gamja'),'Somunnan Seongsu Gamjatang','Seongsu Stn')],
  'home>tamseong':()=>[walkS(5,PLL('home'),SD['Changsin'],'Changsin Stn','Home'),rail('l6',['Changsin','Dongmyo','Sindang'],4,3,'Line 6 toward Eungam. Get off at Sindang.'),rail('l2',['Sindang','Sangwangsimni','Wangsimni','Hanyang Univ.','Ttukseom','Seongsu'],11,4,'Change to Line 2 toward Seongsu. Get off at Seongsu.'),walkS(3,SD['Seongsu'],PLL('tamseong'),'Tamburins Seongsu','Seongsu Stn')],
  'haus>home':()=>[walkS(11,PLL('haus'),SD['Seongsu'],'Seongsu Stn','Haus Nowhere Seoul'),rail('l2',['Seongsu','Ttukseom','Hanyang Univ.','Wangsimni','Sangwangsimni','Sindang'],11,4,'Line 2 toward City Hall. Get off at Sindang.'),rail('l6',['Sindang','Dongmyo','Changsin'],4,3,'Change to Line 6 toward Bonghwasan. Get off at Changsin.'),walkS(5,SD['Changsin'],PLL('home'),'Home','Changsin Stn')],
