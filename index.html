@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<!-- Two copies exist: this Claude artifact and github.com/pdf-file0/seoul-trckr-2026 (GitHub Pages, the one opened on the phone). Every change goes to both in the same turn. See README.md in the repo. -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#07102a">
@@ -54,7 +55,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 #scan{position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(0,0,0,.13) 0 1px,transparent 1px 3px);mix-blend-mode:multiply}
 #radar{position:absolute;right:8px;top:8px;width:104px;height:104px;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:none}
 #radar canvas{width:104px;height:104px;image-rendering:pixelated}
-#radar b{position:absolute;left:-10px;right:-6px;bottom:-14px;text-align:center;font-family:'Press Start 2P';font-size:7px;color:var(--cy);white-space:nowrap}
+#radar b{position:absolute;right:0;bottom:-14px;text-align:right;font-family:'Press Start 2P';font-size:7px;color:var(--cy);white-space:nowrap}
 #rdl{position:absolute;right:6px;top:126px;width:150px;text-align:right;font-family:'VT323',monospace;font-size:15px;line-height:15px;color:#e8f2ff;text-shadow:-1px 0 #040915,1px 0 #040915,0 -1px #040915,0 1px #040915;pointer-events:none}
 #rdl i{display:table;margin:1px 0 0 auto;max-width:150px;font-style:normal;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:rgba(4,9,21,.62);padding:0 3px}
 #rdl i span{color:#ffd23f}
@@ -65,9 +66,10 @@ button{font:inherit;color:inherit;cursor:pointer}
 #gps{position:absolute;left:8px;bottom:8px;border:0;background:rgba(2,8,18,.85);box-shadow:inset 0 0 0 2px #23467e;padding:5px 7px;font-family:'Press Start 2P';font-size:7px;color:var(--mut);max-width:62%}
 #gps.live{color:var(--grn)}#gps.off{color:var(--yel)}
 #mascot{position:absolute;right:6px;bottom:6px;display:flex;align-items:flex-end;gap:4px;pointer-events:auto;border:0;background:none;padding:0;max-width:72%}
-#mascot canvas{width:60px;height:60px;image-rendering:pixelated;flex:none;animation:bob 1.2s steps(2) infinite;filter:drop-shadow(0 2px 0 rgba(0,0,0,.4))}
+#mascot canvas{width:48px;height:48px;image-rendering:pixelated;flex:none;animation:bob 1.2s steps(2) infinite;filter:drop-shadow(0 2px 0 rgba(0,0,0,.4))}
 #bubble{background:var(--cream);color:#14102a;font-size:16px;padding:5px 7px;box-shadow:0 0 0 2px #14102a,3px 3px 0 2px rgba(0,0,0,.4);margin-bottom:26px;text-align:left;max-width:180px}
 @keyframes bob{50%{transform:translateY(-3px)}}
+#osm{position:absolute;left:50%;transform:translateX(-50%);bottom:1px;font-size:12px;line-height:1;color:#7f9fcc;text-decoration:none;opacity:.8}
 #cross{position:absolute;left:50%;top:50%;width:44px;height:44px;margin:-22px 0 0 -22px;pointer-events:none;display:none}
 #cross:before,#cross:after{content:'';position:absolute;background:var(--cy)}
 #cross:before{left:20px;top:0;width:4px;height:44px}#cross:after{top:20px;left:0;height:4px;width:44px}
@@ -93,7 +95,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 #shTabs button.on{background:var(--or);color:#2a1200;box-shadow:none}
 #route{display:none;overflow:auto;-webkit-overflow-scrolling:touch;flex:1;min-height:0;padding:6px 8px 12px}
 #sheet.rt #route{display:block}#sheet.rt #list{display:none}
-#sheet.rt{max-height:36vh}@media (max-height:720px){#sheet.rt{max-height:32vh}}
+#sheet.rt{max-height:29vh}@media (display-mode:standalone){#app{padding-top:calc(14px + var(--sat))}}
 #sheet.min #list,#sheet.min #route,#sheet.min #shTabs{display:none!important}
 .rtop{font-family:'Press Start 2P';font-size:8px;line-height:1.6;color:var(--yel)}
 .rsub{font-size:18px;color:var(--cy);margin:2px 0 6px}
@@ -177,6 +179,7 @@ button{font:inherit;color:inherit;cursor:pointer}
   <div id="scan"></div>
   <div id="cross"></div>
   <div id="tabs"></div>
+  <a id="osm" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>
   <div id="radar"><canvas id="rd" width="52" height="52"></canvas><b id="rdb">1.5 KM</b></div><div id="rdl"></div>
   <button id="gps" style="display:none">◌ GPS</button>
   <button id="mascot" aria-label="Your avatar"><canvas id="bowl" width="12" height="12"></canvas></button>
@@ -470,7 +473,7 @@ const mapBtns=(p,near)=>inKR(p)?'<a class="pb" target="_blank" rel="noopener" hr
 /* ---------- time (KST) + plan ---------- */
 const H=3600e3,KSTO=9*H;
 const T=(y,mo,d,h,mi)=>Date.UTC(y,mo-1,d,h-9,mi||0);
-const kst=t=>{const d=new Date(t+KSTO);return {y:d.getUTCFullYear(),mo:d.getUTCMonth()+1,d:d.getUTCDate(),h:d.getUTCHours(),mi:d.getUTCMinutes(),wd:d.getUTCDay()}};
+const kst=t=>{const d=new Date(t+KSTO);return {y:d.getUTCFullYear(),mo:d.getUTCMonth()+1,d:d.getUTCDate(),h:d.getUTCHours(),mi:d.getUTCMinutes(),s:d.getUTCSeconds(),wd:d.getUTCDay()}};
 const pad=n=>(n<10?'0':'')+n;
 const hm=t=>{const k=kst(t);return pad(k.h)+':'+pad(k.mi)};
 const MON=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'],WD=['SUN','MON','TUE','WED','THU','FRI','SAT'];
@@ -521,8 +524,9 @@ const OPTS=[{s:T(2026,12,21,17,30),e:T(2026,12,21,22,30),ids:['okjok','jinok','g
 const TRIP0=EV[0].s,TRIP1=EV[EV.length-1].e;
 
 /* ---------- state ---------- */
-let simAt=LS.get('sim',null);           // fixed simulated epoch ms or null
-let simSetReal=LS.get('simReal',null);
+/* Preview time (Plan > Time travel) lives in memory only. It is never saved, so every open starts on live Seoul time. */
+let simAt=null,simSetReal=null,simT=null;
+LS.set('sim',null);LS.set('simReal',null);
 const now=()=>simAt==null?Date.now():simAt+(Date.now()-(simSetReal||Date.now()));
 let filter=LS.get('filter','all');
 let target=LS.get('target',null);       // place id
@@ -837,7 +841,7 @@ const cam={x:0,y:0,s:0.12};let follow=true,dirty=true,fly=null;
 let SMIN=0.006;const SMAX=0.6;
 function resize(){const r=$('mapbox').getBoundingClientRect();W=Math.max(100,r.width);Hh=Math.max(100,r.height);DPR=Math.min(3,window.devicePixelRatio||1);
  cv.width=Math.round(W*DPR);cv.height=Math.round(Hh*DPR);PS=W<600?2:3;lw=Math.ceil(W/PS/2)*2+4;lh=Math.ceil(Hh/PS/2)*2+4;base.width=lw;base.height=lh;SMIN=Math.max(W/(BOXP[1][0]-BOXP[0][0]),Hh/(BOXP[1][1]-BOXP[0][1]))*1.02;clampCam();dirty=true}
-const PAL={fog:[4,9,22],water:[9,24,56],dot:[22,46,92],land:[18,38,78],guA:[21,45,92],guB:[24,50,100],guC:[20,42,86],zone:[30,66,128],dong:[37,82,148],guL:[61,143,224],coast:[111,224,255],bank:[46,140,214],home:[110,40,80],apron:[36,72,126],rwy:[118,150,204],term:[232,242,255],arex:[255,154,47]};
+const PAL={fog:[4,9,22],water:[9,24,56],dot:[22,46,92],land:[18,38,78],guA:[21,45,92],guB:[24,50,100],guC:[20,42,86],zone:[30,66,128],dong:[37,82,148],guL:[61,143,224],coast:[111,224,255],bank:[46,140,214],home:[110,40,80],apron:[36,72,126],rwy:[118,150,204],term:[232,242,255],arex:[255,154,47],park:[20,78,74],uni:[54,52,108],pal:[104,66,84],r4:[46,84,142],r3:[64,108,170],r2:[92,140,202],r1:[142,184,232],r0:[206,160,96]};
 const rgb=a=>'rgb('+a.join(',')+')';
 const PALL=Object.values(PAL);
 const qCache=new Map();
@@ -856,13 +860,21 @@ function renderBase(){
  const zg=ST.z&&ST.z.gu;
  GU.forEach((gu,i)=>{g.beginPath();let any=false;for(const poly of gu.polys){if(!vis(poly[0].b))continue;any=true;for(const r of poly)ring(r)}if(!any)return;g.fillStyle=rgb(gu===zg?PAL.zone:[PAL.guA,PAL.guB,PAL.guC][i%3]);g.fill('evenodd')});
  const px=1/k;
- if(cam.s>0.045){g.beginPath();for(const d of DONG){if(!vis(d.b))continue;for(const r of d.rings)ring(r)}g.strokeStyle=rgb(PAL.dong);g.lineWidth=1.25*px;g.stroke()}
+ if(MAPD){const big=8*px;mapFill(g,MAPD.p,vis,PAL.park,big);mapFill(g,MAPD.u,vis,PAL.uni,big);mapFill(g,MAPD.h,vis,PAL.pal,big)}
+ if(cam.s>0.045&&!(MAPD&&cam.s>0.11)){g.beginPath();for(const d of DONG){if(!vis(d.b))continue;for(const r of d.rings)ring(r)}g.strokeStyle=rgb(PAL.dong);g.lineWidth=1.25*px;g.stroke()}
  if(cam.s>0.012){g.beginPath();for(const gu of GU)for(const poly of gu.polys){if(!vis(poly[0].b))continue;for(const r of poly)ring(r)}g.strokeStyle=rgb(PAL.guL);g.lineWidth=1*px;g.setLineDash([1*px,3*px]);g.stroke();g.setLineDash([])}
  // river: bank then water
  const rw=Math.max(780,4*px);
  g.lineCap='round';g.lineJoin='round';
  g.beginPath();for(const l of RIVER){const p=l.p;g.moveTo(p[0],p[1]);for(let i=2;i<p.length;i+=2)g.lineTo(p[i],p[i+1])}
- g.strokeStyle=rgb(PAL.bank);g.lineWidth=rw+2.6*px;g.stroke();g.strokeStyle=rgb(PAL.water);g.lineWidth=rw;g.stroke();
+ /* the real river outline covers everything east of 126.67E; the plain wide line is only needed west of it, or until map.json is in */
+ const cut=MAPD?proj(37.6,126.67)[0]:null;if(cut!=null){g.save();const P=new Path2D();P.rect(BOXP[0][0],BOXP[0][1],cut-BOXP[0][0],BOXP[1][1]-BOXP[0][1]);const L=new Path2D();for(const l of RIVER){const p=l.p;L.moveTo(p[0],p[1]);for(let i=2;i<p.length;i+=2)L.lineTo(p[i],p[i+1])}g.clip(P);g.strokeStyle=rgb(PAL.bank);g.lineWidth=rw+2.6*px;g.stroke(L);g.strokeStyle=rgb(PAL.water);g.lineWidth=rw;g.stroke(L);g.restore();
+  g.beginPath();mapLine(g,MAPD.w,vis);g.strokeStyle=rgb(PAL.bank);g.lineWidth=2.4*px;if(cam.s>.012)g.stroke();mapFill(g,MAPD.w,vis,PAL.water,4*px);
+  if(cam.s<.03){g.beginPath();mapLine(g,MAPD.w,vis);g.strokeStyle=rgb(PAL.water);g.lineWidth=2.2*px;g.stroke()}
+  if(cam.s>.04){g.beginPath();mapLine(g,MAPD.s,vis);g.strokeStyle=rgb(PAL.bank);g.lineWidth=Math.max(10,1.2*px);g.stroke()}
+  for(const k of ['r4','r3','r2','r1','r0']){const c=RCLS[k];if(cam.s<c.min)continue;g.beginPath();mapLine(g,MAPD[k],vis);g.strokeStyle=rgb(PAL[k]);g.lineWidth=Math.max(c.w,c.px*px);g.stroke()}
+  mapNames(vx0,vy0,vx1,vy1)}
+ else{g.strokeStyle=rgb(PAL.bank);g.lineWidth=rw+2.6*px;g.stroke();g.strokeStyle=rgb(PAL.water);g.lineWidth=rw;g.stroke()}
  // coastline (skip data-edge segments)
  g.beginPath();for(const poly of LAND){if(!vis(poly[0].b))continue;for(const r of poly){const p=r.p,e=r.ed;let pen=false;for(let i=0;i<p.length/2;i++){const j=(i+1)%(p.length/2);if(e[i]&&e[j]){pen=false;continue}if(!pen){g.moveTo(p[2*i],p[2*i+1]);pen=true}g.lineTo(p[2*j],p[2*j+1])}}}
  g.strokeStyle=rgb(PAL.coast);g.lineWidth=1.3*px;g.stroke();
@@ -878,6 +890,33 @@ function renderBase(){
 const W2S=(x,y)=>[(x-cam.x)*cam.s+W/2,(y-cam.y)*cam.s+Hh/2];
 const S2W=(sx,sy)=>[(sx-W/2)/cam.s+cam.x,(sy-Hh/2)/cam.s+cam.y];
 const snap=v=>Math.round(v/PS)*PS;
+
+/* ---------- streets, parks, river, campuses (map.json, from OpenStreetMap) ----------
+ One record per line: [kind, name, shape, shape...]. kind: p park/wood, u campus, h palace, w water, s stream, r0 expressway, r1 main, r2 secondary, r3 local, r4 small street (only near the pins). Shapes are deltas in 1e-5 degrees from 126E 37N. */
+let MAPD=null,mapLabels=[];
+const RCLS={r4:{min:.13,w:7,px:1},r3:{min:.075,w:11,px:1.1},r2:{min:.03,w:17,px:1.3},r1:{min:.017,w:25,px:1.7},r0:{min:.009,w:22,px:1.7}};
+function decM(a){const n=a.length/2,p=new Float32Array(a.length);let ix=0,iy=0;const b=[1e12,1e12,-1e12,-1e12];for(let i=0;i<n;i++){ix+=a[2*i];iy+=a[2*i+1];const q=proj(37+iy/1e5,126+ix/1e5);p[2*i]=q[0];p[2*i+1]=q[1];if(q[0]<b[0])b[0]=q[0];if(q[1]<b[1])b[1]=q[1];if(q[0]>b[2])b[2]=q[0];if(q[1]>b[3])b[3]=q[1]}return {p,b}}
+fetch('map.json').then(r=>r.ok?r.json():Promise.reject()).then(rows=>{const M={p:[],u:[],h:[],w:[],s:[],r4:[],r3:[],r2:[],r1:[],r0:[]};
+ for(const o of rows){const f=o.slice(2).map(decM);const b=f.reduce((b,r)=>[Math.min(b[0],r.b[0]),Math.min(b[1],r.b[1]),Math.max(b[2],r.b[2]),Math.max(b[3],r.b[3])],[1e12,1e12,-1e12,-1e12]);if(M[o[0]])M[o[0]].push({n:o[1],f,b})}
+ MAPD=M;dirty=true}).catch(()=>{});
+function mapLine(g,rows,vis){for(const o of rows){if(!vis(o.b))continue;for(const {p} of o.f){g.moveTo(p[0],p[1]);for(let i=2;i<p.length;i+=2)g.lineTo(p[i],p[i+1])}}}
+function mapFill(g,rows,vis,col,big){g.fillStyle=rgb(col);for(const o of rows){if(!vis(o.b)||(o.b[2]-o.b[0])<big)continue;g.beginPath();for(const {p} of o.f){g.moveTo(p[0],p[1]);for(let i=2;i<p.length;i+=2)g.lineTo(p[i],p[i+1]);g.closePath()}g.fill('evenodd')}}
+/* labels are worked out once per camera move, then only projected each frame */
+function mapNames(vx0,vy0,vx1,vy1){const out=[],seen=new Map(),cx=(vx0+vx1)/2,cy=(vy0+vy1)/2,M=MAPD,S=cam.s,vis=b=>!(b[2]<vx0||b[0]>vx1||b[3]<vy0||b[1]>vy1);
+ const road=(rows,col,pri,size)=>{for(const o of rows){if(!o.n||!vis(o.b))continue;let best=null,bd=1e12;for(const {p} of o.f)for(let i=2;i<p.length;i+=2){const x=(p[i]+p[i-2])/2,y=(p[i+1]+p[i-1])/2;if(x<vx0||x>vx1||y<vy0||y>vy1)continue;const d=Math.abs(Math.hypot(x-cx,y-cy)-(vx1-vx0)*.22);if(d<bd){bd=d;best=[x,y]}}
+  if(!best)continue;const k=seen.get(o.n);if(k&&k.d<=bd)continue;const it={n:o.n,x:best[0],y:best[1],d:bd,col,pri,size};seen.set(o.n,it)}};
+ if(S>=.07){road(M.r0,'#e9c48e',7.2,14);road(M.r1,'#cfe3fb',7.3,14)}if(S>=.12)road(M.r2,'#b4d0f2',7.7,14);if(S>=.24)road(M.r3,'#9dbde6',8.2,14);if(S>=.32)road(M.r4,'#86a9d8',8.4,13);if(S>=.07)road(M.s,'#6fb6ee',8.1,14);
+ for(const k of seen.values())out.push(k);
+ const ar=(rows,col,min)=>{for(const o of rows)if(o.n&&vis(o.b)&&(o.b[2]-o.b[0])*S>min)out.push({n:o.n,x:(o.b[0]+o.b[2])/2,y:(o.b[1]+o.b[3])/2,col,pri:7.6,size:14})};
+ if(S>=.05){ar(M.p,'#7fe0b4',54);ar(M.u,'#c3b8f5',50);}
+ mapLabels=out}
+/* landmarks, drawn as little pixel buildings. [name, lat, lng, sprite, smallest zoom that shows it] */
+const LMK=[['Gyeongbokgung',37.57977,126.9769,'pal',.02],['Gwanghwamun Gate',37.57593,126.97682,'gate',.14],['Changdeokgung',37.58256,126.99093,'pal',.05],['Deoksugung',37.56613,126.97505,'pal',.09],['Jongmyo',37.57476,126.99407,'pal',.09],['N Seoul Tower',37.55126,126.98822,'twr',.02],['DDP',37.56707,127.00967,'dome',.05],['Seoul Station',37.55389,126.97200,'stn',.05],['Sungnyemun',37.56000,126.97530,'gate',.09],['Dongdaemun Gate',37.57111,127.00973,'gate',.07],['City Hall',37.56669,126.97842,'hall',.09],['Myeongdong Cathedral',37.56328,126.98733,'chur',.1],['Jogyesa',37.57418,126.98203,'pal',.14],['Bukchon Hanok Village',37.58239,126.98586,'pal',.12],['Ihwa Mural Village',37.57815,127.00722,'hill',.12],['Cheong Wa Dae',37.58663,126.97618,'pal',.09],['Gwangjang Market',37.57022,126.99951,'mkt',.1],['Namdaemun Market',37.55935,126.97744,'mkt',.12],['Korea University',37.58919,127.03330,'hall',.05],['Lotte World Tower',37.51252,127.10266,'sky',.02],['Lotte World',37.51111,127.09822,'pal',.1],['Olympic Stadium',37.51586,127.07279,'dome',.05],['Baseball Stadium',37.51219,127.07185,'dome',.12],['Olympic Park',37.51898,127.12243,'hill',.05],['Bongeunsa',37.51517,127.0570,'pal',.09],['Banpo Bridge',37.51601,126.99603,'brg',.05],['National Museum',37.52397,126.98033,'hall',.05],['War Memorial',37.5363,126.97705,'hall',.07],['Central Mosque',37.53345,126.99752,'dome',.12],['World Cup Stadium',37.56827,126.89724,'dome',.05],['Seodaemun Prison Hall',37.57454,126.95632,'hall',.1],['Sebitseom',37.51165,126.99533,'dome',.12]].map(a=>{const q=proj(a[1],a[2]);return {n:a[0],x:q[0],y:q[1],k:a[3],min:a[4]}});
+const LSP={pal:['............','.....yy.....','..k.kkkk.k..','.kkkkkkkkkk.','kkkkkkkkkkkk','..rwrwwrwr..','..rwrwwrwr..','.kkkkkkkkkk.','kkkkkkkkkkkk','.rwrwbbwrwr.','.rwrwbbwrwr.','.ssssssssss.'],gate:['............','............','.k.kkkkkk.k.','kkkkkkkkkkkk','.rwrwrrwrwr.','kkkkkkkkkkkk','.rwrwrrwrwr.','ssssssssssss','ssssbbbbssss','sssbbbbbbsss','sssbbbbbbsss','sssbbbbbbsss'],twr:['.....r......','.....w......','.....r......','.....w......','....www.....','...wyyyw....','...wwwww....','....www.....','.....s......','.....s......','....sss.....','..gggggggg..'],sky:['.....w......','.....w......','....www.....','....wcw.....','....wcw.....','...wwcww....','...wccw.....','...wccww....','...wccww....','..wwccww....','..wwccwww...','..ssssssss..'],dome:['............','............','............','...wwwwww...','.wwcwwcwwww.','wwcwwcwwcwww','wcwwcwwcwwcw','ssssssssssss','s..s..s..s.s','ssssssssssss','............','............'],stn:['............','.....tt.....','....tggt....','...tttttt...','.rrrrrrrrrr.','rrwrrwwrrwrr','rrwrrwwrrwrr','rrrrrwwrrrrr','ssssssssssss','.s.s.s.s.s.s','ssssssssssss','............'],hall:['............','............','.....ww.....','...wwwwww...','.wwwwwwwwww.','ssssssssssss','.w.w.ww.w.w.','.w.w.ww.w.w.','.w.w.ww.w.w.','.w.w.bb.w.w.','ssssssssssss','............'],chur:['....w.......','...www......','....w.......','....r.......','...rrr......','...rrr......','...rwrkkkkk.','...rrrrrrrr.','...rwrwrwrr.','...rrrwrwrr.','...rbrrrrrr.','...ssssssss.'],mkt:['............','............','.ryryryryry.','ryryryryryry','ryryryryryry','.w.w.w.w.ww.','.wttwoowggw.','.wttwoowggw.','.wwwwwwwwww.','.w........w.','.w........w.','............'],hill:['............','............','.....gg.....','....gGgg....','...gGgggg...','..gGggggGg..','.gGggwrggGg.','gGgggwwgggGg','ggggggggggGg','gggggggggggg','............','............'],brg:['............','............','............','............','............','wwwwwwwwwwww','ssssssssssss','.s..s..s..s.','.s..s..s..s.','.c..c..c..c.','c.cc.cc.cc.c','............']};
+const LCOL={k:'#5b6fa8',r:'#d9574a',w:'#fff4d6',y:'#ffd23f',b:'#3a2030',s:'#9fb2cf',g:'#4fcf8a',G:'#2f9a63',c:'#7fd8ff',t:'#e8b070',o:'#ff9a47'};const LCV={};
+function lmkCanvas(k){if(LCV[k])return LCV[k];const c=document.createElement('canvas');c.width=14;c.height=14;const g=c.getContext('2d'),R=LSP[k];for(const pass of [0,1])for(let y=0;y<12;y++)for(let x=0;x<12;x++){const ch=R[y][x]||'.';if(ch==='.')continue;if(!pass){g.fillStyle='#040915';g.fillRect(x,y,3,3)}else{g.fillStyle=LCOL[ch]||'#fff';g.fillRect(x+1,y+1,1,1)}}return LCV[k]=c}
+function drawLandmarks(onS){for(const l of LMK){if(cam.s<l.min)continue;const s=W2S(l.x,l.y);if(!onS(s,20))continue;const u=PS;ctx.drawImage(lmkCanvas(l.k),snap(s[0])-7*u,snap(s[1])-9*u,14*u,14*u);if(cam.s>=l.min*1.35||cam.s>.1)lab(l.n,s[0],s[1]+5*u+7,{size:15,color:'#ffe9b0'},4.5)}}
+function drawMapNames(onS){for(const l of mapLabels){const s=W2S(l.x,l.y);if(onS(s,0))lab(l.n,s[0],s[1],{size:l.size,color:l.col},l.pri)}}
 
 /* ---------- drawing overlay ---------- */
 let tNow=0,labelsBoxes=[];
@@ -920,12 +959,16 @@ function drawOverlay(){
  const onS=(s,m)=>s[0]>-m&&s[0]<W+m&&s[1]>-m&&s[1]<Hh+m;
  // keep the radar corner free of labels
  labelsBoxes.push([W-118,0,118,190]);
+ // and the filter buttons on the left
+ {const t=$('tabs');labelsBoxes.push([0,0,66,t.offsetTop+t.offsetHeight])}
  // area labels (queued)
  if(cam.s<0.02){for(const r of REGIONS){const q=proj(r[1],r[2]),s=W2S(q[0],q[1]);if(onS(s,0))lab(r[0],s[0],s[1],{px:true,size:r[0]==='SEOUL'?10:7,color:r[0]==='WEST SEA'||r[0]==='HAN RIVER'?'#5f9ee6':'#9cc8ff'},8)}}
  else if(cam.s<0.07){for(const g of GU){const s=W2S(g.c[0],g.c[1]);if(onS(s,0))lab(g.n,s[0],s[1],{px:true,size:6,color:'#7fa8dc'},8)}}
  if(cam.s>=0.02){for(const h of HOODS){const q=proj(h[1],h[2]),s=W2S(q[0],q[1]);if(onS(s,0)){const sz=cam.s>0.15?9:7;lab(h[0],s[0],s[1],{px:true,size:sz,color:'#bfe3ff'},6);if(h[3]){const ln=STNLINE.get(h[3])||'';lab('STN '+h[3].replace('Incheon Airport ','AREX ').toUpperCase()+(ln&&!/^AREX/.test(ln)?' '+ln:''),s[0],s[1]+sz+7,{px:true,size:cam.s>0.15?7:6,color:'#ffd23f'},6.5)}}}}
  if(cam.s>=0.09){for(const st of STN){const q=proj(st[1],st[2]),s=W2S(q[0],q[1]);if(!onS(s,20))continue;const x=snap(s[0]),y=snap(s[1]),u=PS;ctx.fillStyle='#040915';ctx.fillRect(x-3*u,y-3*u,6*u,6*u);ctx.fillStyle='#fff4d6';ctx.fillRect(x-2*u,y-2*u,4*u,4*u);ctx.fillStyle='#2f63b8';ctx.fillRect(x-u,y-u,2*u,2*u);lab(st[0],x,y+13,{size:16,color:'#cfe6ff'},7)}}
- if(cam.s>=0.3){for(const d of DONG){const s=W2S(d.c[0],d.c[1]);if(onS(s,0))lab(d.n,s[0],s[1],{size:15,color:'#6b9ad8'},9)}}
+ if(cam.s>=0.3&&!MAPD){for(const d of DONG){const s=W2S(d.c[0],d.c[1]);if(onS(s,0))lab(d.n,s[0],s[1],{size:15,color:'#6b9ad8'},9)}}
+ if(MAPD)drawMapNames(onS);
+ drawLandmarks(onS);
  // path to next
  const you=W2S(ST.pos[0],ST.pos[1]);
  {const V=viewLeg(),arr=V&&V.live&&ST.prog&&ST.prog.state==='ARRIVED';if(V){if(!arr)drawRoute(V)}else if(ST.showLine&&ST.nxt)drawPath(you,W2S(ST.nxt.x,ST.nxt.y))}
@@ -962,13 +1005,14 @@ const RD={hd:null,raw:null,ok:false,asked:false,course:null,ct:0,man:null,range:
 const RANGES=[500,1500,3000];
 function rdOnOri(e){let h=null;if(typeof e.webkitCompassHeading==='number'&&isFinite(e.webkitCompassHeading))h=e.webkitCompassHeading;else if(e.absolute&&e.alpha!=null)h=(360-e.alpha)%360;else if(e.alpha!=null&&!/iPhone|iPad/.test(navigator.userAgent)&&e.type==='deviceorientationabsolute')h=(360-e.alpha)%360;if(h==null||!isFinite(h))return;
  const ang=(screen.orientation&&typeof screen.orientation.angle==='number')?screen.orientation.angle:(typeof window.orientation==='number'?window.orientation:0);h=(h+ang+360)%360;RD.raw=h;if(RD.hd==null)RD.hd=h;RD.ok=true;RD.srcN='COMPASS'}
-function rdStart(){if(RD.asked)return;RD.asked=true;
+function rdStart(quiet){if(RD.asked)return;RD.asked=true;
  const go=()=>{window.addEventListener('deviceorientationabsolute',rdOnOri,true);window.addEventListener('deviceorientation',rdOnOri,true)};
- try{if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){DeviceOrientationEvent.requestPermission().then(r=>{if(r==='granted'){go();toast('COMPASS ON')}else{RD.asked=false;toast((window.top===window.self?'COMPASS OFF. SETTINGS > SAFARI > MOTION ACCESS, THEN RELOAD':'COMPASS BLOCKED. DRAG RADAR TO TURN'),3600)}}).catch(()=>{RD.asked=false;toast((window.top===window.self?'COMPASS OFF. SETTINGS > SAFARI > MOTION ACCESS, THEN RELOAD':'COMPASS BLOCKED. DRAG RADAR TO TURN'),3600)})}else go()}catch(e){RD.asked=false}}
+ try{if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){DeviceOrientationEvent.requestPermission().then(r=>{if(r==='granted'){go();if(!quiet)toast('COMPASS ON')}else{RD.asked=false;if(!quiet)toast((window.top===window.self?'COMPASS OFF. SETTINGS > SAFARI > MOTION ACCESS, THEN RELOAD':'COMPASS BLOCKED. DRAG RADAR TO TURN'),3600)}}).catch(()=>{RD.asked=false;if(!quiet)toast((window.top===window.self?'COMPASS OFF. SETTINGS > SAFARI > MOTION ACCESS, THEN RELOAD':'COMPASS BLOCKED. DRAG RADAR TO TURN'),3600)})}else go()}catch(e){RD.asked=false}}
 if(!(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'))rdStart();
 /* Outside Claude's frame (own site / home-screen app), ask for the compass on the very first tap anywhere: iOS only shows its prompt after a tap. Inside the frame it is always refused, so don't nag there. */
 (function(){let top=true;try{top=window.top===window.self}catch(e){top=false}
  if(!top||!(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'))return;
+ rdStart(true);
  const once=()=>{if(!RD.ok)rdStart();window.removeEventListener('touchend',once,true);window.removeEventListener('click',once,true)};
  window.addEventListener('touchend',once,true);window.addEventListener('click',once,true)})();
 (function(){const el=$('radar');let st=null,moved=0;const ang=e=>{const r=el.getBoundingClientRect();return Math.atan2(e.clientY-(r.top+r.height/2),e.clientX-(r.left+r.width/2))*180/Math.PI};
@@ -998,8 +1042,8 @@ function drawRadar(){const N=52,c=N/2,RR=24;rg.clearRect(0,0,N,N);const hd=rdHea
  const na=-hr-Math.PI/2,nx=Math.round(c+Math.cos(na)*(RR-3)),ny=Math.round(c+Math.sin(na)*(RR-3));rg.fillStyle='#040915';rg.fillRect(nx-2,ny-2,5,5);rg.fillStyle=hd==null?'#7fa8dc':'#ff6f93';rg.fillRect(nx-1,ny-1,3,3);
  rg.fillStyle='#ff3d6e';rg.fillRect(c-1,c-1,2,2);if(hd!=null){rg.fillStyle='#5cff9d';rg.fillRect(c,c-4,1,2);rg.fillRect(c-1,c-3,3,1)}
  // text
- const rb=$('rdb'),mode=hd==null?'N UP':'HEAD UP';const want=(R<1000?R+' M':R/1000+' KM')+' · '+mode+(hd==null&&!RD.ok?' · DRAG':(RD.srcN==='MANUAL'?' · MANUAL':''));
- const lines=items.slice(0,4).map(o=>{const rel=(((Math.atan2(o.p.x-pos[0],-(o.p.y-pos[1]))*180/Math.PI)-(hd||0)+540)%360)-180;const where=hd==null?compass(bearing(pos,[o.p.x,o.p.y])):rdSec(rel,true);const nm=o.p.name.length>13?o.p.name.slice(0,12)+'…':o.p.name;return '<i>'+esc(nm)+' <span>'+(o.d<1000?Math.round(o.d/10)*10+'M':(o.d/1000).toFixed(1)+'K')+' '+where+'</span></i>'});
+ const rb=$('rdb'),mode=hd==null?'N UP':'HEAD UP';const want=(R<1000?R+' M':R/1000+' KM')+' · '+mode+(RD.srcN==='MANUAL'?' · MANUAL':'');
+ const lines=items.slice(0,Math.max(1,Math.min(4,Math.floor((Hh-126-58)/18)))).map(o=>{const rel=(((Math.atan2(o.p.x-pos[0],-(o.p.y-pos[1]))*180/Math.PI)-(hd||0)+540)%360)-180;const where=hd==null?compass(bearing(pos,[o.p.x,o.p.y])):rdSec(rel,true);const nm=o.p.name.length>13?o.p.name.slice(0,12)+'…':o.p.name;return '<i>'+esc(nm)+' <span>'+(o.d<1000?Math.round(o.d/10)*10+'M':(o.d/1000).toFixed(1)+'K')+' '+where+'</span></i>'});
  const sig=want+'|'+lines.join('');if(sig!==rdLast){rdLast=sig;rb.textContent=want;$('rdl').innerHTML=lines.length?lines.join(''):'<i><span>NOTHING WITHIN '+(R<1000?R+' M':R/1000+' KM')+'</span></i>'}}
 
 /* ---------- banner arrow ---------- */
@@ -1021,7 +1065,8 @@ function setBanner(){const tag=ST.tagTxt||(ST.tag==='TGT'?'TARGET':ST.tag==='NOW
  const t=ST.title.toUpperCase();$('bnMeta').textContent=ST.meta;
  if(t!==lastBanner){lastBanner=t;clearInterval(typeTimer);const bt=$('bnText');if(RM){bt.textContent=t;return}let i=0;bt.textContent='';typeTimer=setInterval(()=>{i++;bt.textContent=t.slice(0,i);if(i>=t.length)clearInterval(typeTimer)},28)}}
 function setZone(){const z=ST.z;let s;if(z&&z.gu)s=z.gu.k+' '+z.gu.n+(z.dg?' · '+z.dg.k:'');else if(ST.mode==='PRE'||ST.mode==='DONE'||dist(ST.pos,[PLACES.icn.x,PLACES.icn.y])<4000)s='인천공항 INCHEON AIRPORT';else s='OUTSIDE SEOUL';$('zone').textContent=s}
-function setClock(){const t=now(),k=kst(t);$('clock').textContent=(simAt!=null?'SIM ':'')+MON[k.mo-1]+' '+k.d+' '+pad(k.h)+':'+pad(k.mi);$('clock').classList.toggle('sim',simAt!=null)}
+let clockTxt='';
+function setClock(){const t=now(),k=kst(t);const s=(simAt!=null?'SIM ':'')+MON[k.mo-1]+' '+k.d+' '+pad(k.h)+'<i style="font-style:normal;opacity:'+(k.s%2&&!RM?.25:1)+'">:</i>'+pad(k.mi);if(clockTxt!==s){clockTxt=s;$('clock').innerHTML=s}$('clock').classList.toggle('sim',simAt!=null)}
 function setGpsTag(){const g=$('gps');g.className='';if(ST.src==='GPS'){g.style.display='';g.textContent='◉ GPS LIVE ±'+Math.round(gps.acc)+'M'+(gps.out?' · OFF MAP':'')+(ST.est?' · EST.':'');g.classList.add('live')}else if(gpsNote==='BLOCKED'){g.style.display='';g.textContent='⚠ LOCATION OFF';g.classList.add('off')}else g.style.display='none'}
 let listSig='';
 function setList(){if(ST.opts&&!ST.nxt)return setOpts();const L=nearby();const cats=filtCats(filter);const top=L.slice(0,12);
@@ -1060,7 +1105,7 @@ function showPlan(){if(planDay==null)planDay=now();const dk=dayKey(planDay),t=no
  let h='<h2>PLAN</h2><div class="days"><button class="pb alt" id="pPrev">◀</button><b>'+dayLabel(planDay)+'</b><button class="pb alt" id="pNext">▶</button></div>';
  if(!evs.length)h+='<p>No plan this day. Free roam: the list shows picks near you.</p>';
  for(const e of evs){const cls=t>=e.s&&t<e.e?' cur':t>=e.e?' past':'';h+='<button class="ev'+cls+'" data-p="'+e.p+'"><span class="t">'+hm(e.s)+'–'+hm(e.e)+'</span><span class="l">'+esc(e.l)+'</span></button>'}
- h+='<h2 style="margin-top:12px">TIME TRAVEL</h2><p class="small">Preview what the tracker shows at another time. All times Seoul time.</p><div class="chips">';
+ h+='<h2 style="margin-top:12px">TIME TRAVEL</h2><p class="small">Preview what the tracker shows at another time. Goes back to live by itself after 3 minutes, or tap the clock.</p><div class="chips">';
  const pre=[['LIVE',null],['DEC 21 08:30',T(2026,12,21,8,30)],['DEC 21 11:00',T(2026,12,21,11,0)],['DEC 21 14:00',T(2026,12,21,14,0)],['DEC 21 18:00',T(2026,12,21,18,0)],['CLASS DAY 08:40',T(2026,12,22,8,40)],['CLASS DAY 12:10',T(2026,12,22,12,10)],['CLASS DAY 17:30',T(2026,12,22,17,30)],['SAT DEC 26 14:00',T(2026,12,26,14,0)],['JAN 9 15:00',T(2027,1,9,15,0)]];
  for(const p of pre)h+='<button class="chip'+((p[1]==null&&simAt==null)||(p[1]!=null&&simAt===p[1])?' on':'')+'" data-t="'+(p[1]==null?'':p[1])+'">'+p[0]+'</button>';
  h+='</div><input type="datetime-local" id="pDT" aria-label="Pick a Seoul time"><div class="row"><button class="pb alt" id="pX">Close</button></div>';
@@ -1074,7 +1119,7 @@ $('plan').addEventListener('click',e=>{if(e.target.id==='plan')$('plan').classLi
 function fitOpts(ms){if(!(ST.opts&&!ST.nxt))return false;let x0=ST.pos[0],x1=x0,y0=ST.pos[1],y1=y0;for(const id of ST.opts.ids){const p=PLACES[id];if(!p)continue;x0=Math.min(x0,p.x);x1=Math.max(x1,p.x);y0=Math.min(y0,p.y);y1=Math.max(y1,p.y)}
  const bw=Math.max(300,x1-x0),bh=Math.max(300,y1-y0);flyToXY((x0+x1)/2,(y0+y1)/2,Math.min(0.5,W*0.55/bw,Hh*0.6/bh),ms);return true}
 let optKey=null;
-function setSim(t){simAt=t;simSetReal=t==null?null:Date.now();LS.set('sim',simAt);LS.set('simReal',simSetReal);follow=true;update();optKey=ST.opts&&!ST.nxt?ST.opts.l:null;if(!fitOpts())flyToXY(ST.pos[0],ST.pos[1],Math.max(0.1,cam.s));toast(t==null?'LIVE TIME':'SIM: '+dayLabel(now())+' '+hm(now()))}
+function setSim(t){simAt=t;simSetReal=t==null?null:Date.now();clearTimeout(simT);if(t!=null)simT=setTimeout(()=>setSim(null),180000);follow=true;update();optKey=ST.opts&&!ST.nxt?ST.opts.l:null;if(!fitOpts())flyToXY(ST.pos[0],ST.pos[1],Math.max(0.1,cam.s));toast(t==null?'LIVE TIME':'SIM: '+dayLabel(now())+' '+hm(now()))}
 
 /* ---------- camera animation ---------- */
 function flyToXY(x,y,s,ms){ms=RM?0:(ms||650);s=Math.max(SMIN,Math.min(SMAX,s));const c0=[cam.x,cam.y,cam.s];cam.x=x;cam.y=y;cam.s=s;clampCam();x=cam.x;y=cam.y;cam.x=c0[0];cam.y=c0[1];cam.s=c0[2];fly={x0:cam.x,y0:cam.y,s0:cam.s,x,y,s,t0:performance.now(),ms}}
@@ -1105,7 +1150,8 @@ $('bMe').onclick=()=>{pv=0;routeSig='';follow=true;update();flyToXY(ST.pos[0],ST
 $('bNext').onclick=()=>{if(!ST.legs||!ST.legs.length){toast('FREE ROAM · CHECK PICKS');sheetTab='near';listSig='';update();$('sheet').classList.remove('min');return}
  pv=(pv+1)%ST.legs.length;routeSig='';sheetTab='route';$('sheet').classList.remove('min');update();const V=viewLeg();fitLeg(V);toast(pv===0?'LIVE: '+V.dest.name.toUpperCase().slice(0,18):'STOP '+(pv+1)+'/'+ST.legs.length+': '+V.dest.name.toUpperCase().slice(0,16),1800)};
 $('tRoute').onclick=()=>{sheetTab='route';routeSig='';update()};$('tNear').onclick=()=>{sheetTab='near';listSig='';update()};
-$('bPlan').onclick=()=>{planDay=now();showPlan()};$('clock').onclick=()=>{planDay=now();showPlan()};
+$('bPlan').onclick=()=>{planDay=now();showPlan()};$('clock').onclick=()=>{if(simAt!=null){setSim(null);return}planDay=now();showPlan()};
+setInterval(setClock,500);
 $('sheetHead').onclick=()=>{$('sheet').classList.toggle('min');$('shX').textContent=$('sheet').classList.contains('min')?'▴':'▾';setTimeout(()=>{resize()},30)};
 $('gps').onclick=()=>toast(gpsNote==='BLOCKED'?'LOCATION IS OFF FOR THIS APP. TURN IT ON IN YOUR PHONE SETTINGS, THEN REOPEN.':ST.src==='GPS'?(gps.out?'LIVE GPS. YOU ARE OFF THE SEOUL MAP, FOLLOW THE ARROW':ST.est?'UNDERGROUND: ESTIMATING YOUR POSITION FROM THE TRAIN TIMETABLE':'LIVE GPS'):'',2600);
 $('mascot').onclick=()=>{const pool=AVPOOL[avSel.pn]||[];if(pool.length>1){let c;do{c=pool[Math.floor(Math.random()*pool.length)]}while(c===avSel.k);avSel.k=c}ST.av=avSel.k};
@@ -1141,7 +1187,7 @@ function frame(t){tNow=t;stepFly(t);glideGPS();
  requestAnimationFrame(frame)}
 
 /* ---------- boot ---------- */
-function boot(){const lines=['CEREAL-OS TRACKER v2.6','(c) KU WINTER CAMPUS 2026','','> LOAD SEOUL GRID .......... [OK]','> 25 DISTRICTS, '+DONG.length+' SECTORS .. [OK]','> HAN RIVER ................ [OK]','> INCHEON AIRPORT T1 ....... [OK]','> PLAN: '+EV.length+' STOPS ............ [OK]','> PICKS: '+PLIST.length+' SPOTS ........... [OK]','> GPS ...................... ['+(navigator.geolocation?'TRYING':'OFF')+']','','TRACKER ONLINE. HAVE FUN, CEREAL.'];
+function boot(){const lines=['CEREAL-OS TRACKER v2.6','(c) KU WINTER CAMPUS 2026','','> LOAD SEOUL GRID .......... [OK]','> 25 DISTRICTS, '+DONG.length+' SECTORS .. [OK]','> STREETS + LANDMARKS ...... [OK]','> INCHEON AIRPORT T1 ....... [OK]','> PLAN: '+EV.length+' STOPS ............ [OK]','> PICKS: '+PLIST.length+' SPOTS ........... [OK]','> GPS ...................... ['+(navigator.geolocation?'TRYING':'OFF')+']','','TRACKER ONLINE. HAVE FUN, CEREAL.'];
  const log=$('bootlog'),bar=$('bootbar'),bt=$('boot');let i=0,done=false;const fin=()=>{if(done)return;done=true;bt.classList.add('off');setTimeout(()=>bt.remove(),400)};bt.onclick=fin;
  if(RM){log.textContent=lines.join('\n');bar.style.width='100%';setTimeout(fin,500);return}
  const tick=()=>{if(done)return;log.textContent=lines.slice(0,i+1).join('\n');bar.style.width=Math.round((i+1)/lines.length*100)+'%';i++;if(i<lines.length)setTimeout(tick,lines[i]===''?60:150);else setTimeout(fin,600)};tick()}
@@ -1151,8 +1197,16 @@ function start(){resize();compute();buildTabs();cam.x=ST.pos[0];cam.y=ST.pos[1];
  if(ST.mode==='PRE')setTimeout(()=>{if(ST.src!=='GPS'&&follow)flyToXY(PLACES.icn.x,PLACES.icn.y,0.035,1400)},2200);
  requestAnimationFrame(frame);startGPS();boot()}
 if(window.ResizeObserver)new ResizeObserver(()=>resize()).observe($('mapbox'));else window.addEventListener('resize',resize);
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){startGPS();lastCompute=0;update();if(pv===0){follow=true;flyToXY(ST.pos[0],ST.pos[1],Math.max(0.16,Math.min(cam.s,0.5)),600)}}});
-if('serviceWorker' in navigator&&location.protocol==='https:')try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){if(simAt!=null){clearTimeout(simT);simAt=simSetReal=null}startGPS();lastCompute=0;update();checkVersion();if(pv===0){follow=true;flyToXY(ST.pos[0],ST.pos[1],Math.max(0.16,Math.min(cam.s,0.5)),600)}}});
+/* Own site only: sw.js always asks GitHub for the newest file and keeps a copy for when there is no signal. */
+if(!IN_FRAME&&'serviceWorker' in navigator&&location.protocol==='https:')try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
+/* Own site only: if GitHub has a newer page than the one on screen, load it. Needs no version number to be edited: it compares file dates. */
+let verAt=0;
+async function checkVersion(){if(IN_FRAME||location.protocol!=='https:'||Date.now()-verAt<60000)return;verAt=Date.now();
+ try{const h=await fetch(location.pathname,{method:'HEAD',cache:'no-store'}),m=h.ok&&Date.parse(h.headers.get('last-modified')),mine=Date.parse(document.lastModified);
+  if(!m||!mine||m<=mine+1500)return;let done=null;try{done=sessionStorage.getItem('sttrk.up')}catch(e){}if(done===String(m))return;try{sessionStorage.setItem('sttrk.up',String(m))}catch(e){return}
+  toast('NEW VERSION, UPDATING',2500);await fetch(location.pathname,{cache:'reload'});location.reload()}catch(e){}}
+setTimeout(checkVersion,4000);setInterval(()=>{if(document.visibilityState==='visible')checkVersion()},300000);
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{dirty=true;listSig=''});
 start();
 
