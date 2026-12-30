@@ -4,7 +4,7 @@
 const SITE = "https://pdf-file0.github.io/seoul-trckr-2026/";
 
 /* ================= core: draws the still picture ================= */
-function core({ art, tiles, pins, plan, stations, city, pos, fixT, estimated, now, filter, size = [338, 550] }) {
+function core({ art, tiles, pins, plan, stations, city, pos, fixT, estimated, now, filter, size = [338, 550], lift }) {
   const S = 3, [W, H] = size, BW = W * S, BH = H * S, buf = new Uint8Array(BW * BH), pal = [], pi = {};
   const C = hex => { if (hex in pi) return pi[hex]; pal.push(hex); return pi[hex] = pal.length - 1; };
   const box = (x, y, w, h, c) => { let x0 = Math.max(clip[0], Math.round(x * S)), x1 = Math.min(clip[2], Math.round((x + w) * S)), y0 = Math.max(clip[1], Math.round(y * S)), y1 = Math.min(clip[3], Math.round((y + h) * S)); const k = C(c); if (x1 > x0) for (let j = y0; j < y1; j++) buf.fill(k, j * BW + x0, j * BW + x1); };
@@ -95,11 +95,15 @@ function core({ art, tiles, pins, plan, stations, city, pos, fixT, estimated, no
   for (const [i, c, l] of [[0, "food", "FOOD"], [1, "cafe", "CAFE"]]) { const y = my + 6 + i * 42, on = filter === c; box(mx + 6, y, 74, 36, on ? "#ffc27a" : "#23467e"); box(mx + 8, y + 2, 72, 34, on ? "#b85300" : "#23467e"); box(mx + 8, y + 2, 70, 32, on ? "#ff8a1f" : "#0d2148"); badge(c, mx + 10, y + 7, 1.5); text(l, mx + 38, y + 14, "p8", on ? "#2a1200" : MUT); }
   /* radar: still part; the sweep is the motion font on top. North is up, a widget cannot read the compass */
   const rx = mx + mw - 110, ry = my + 6, N = 52, c0 = 26, RR = 24, R = 1500;
-  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const r = Math.hypot(i + .5 - c0, j + .5 - c0); if (r > RR + 1) continue; let c = r > RR ? "#8fd3ff" : "#06142e"; if (r <= RR && (Math.abs(r - RR * 2 / 3) < .5 || Math.abs(r - RR / 3) < .5)) c = "#1d4a86"; box(rx + i * 2, ry + j * 2, 2, 2, c); }
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const r = Math.hypot(i + .5 - c0, j + .5 - c0); if (r > RR + 1) continue; let c = r > RR ? "#8fd3ff" : "#06142e"; box(rx + i * 2, ry + j * 2, 2, 2, c); }
+  /* lift: rings and blips go on a see-through picture of their own, so the smooth sweep can move underneath them */
+  const LW = 104 * S, L0 = Math.round(ry * S) * BW + Math.round(rx * S), plain = lift ? new Uint8Array(LW * LW) : null; if (lift) for (let j = 0; j < LW; j++) plain.set(buf.subarray(L0 + j * BW, L0 + j * BW + LW), j * LW);
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const r = Math.hypot(i + .5 - c0, j + .5 - c0); if (r <= RR && (Math.abs(r - RR * 2 / 3) < .5 || Math.abs(r - RR / 3) < .5)) box(rx + i * 2, ry + j * 2, 2, 2, "#1d4a86"); }
   for (let i = 3; i < RR; i += 2) for (const [a, b] of [[0, -i], [0, i], [-i, 0], [i, 0]]) box(rx + (c0 + a) * 2, ry + (c0 + b) * 2, 2, 2, "#163a6c");
   const blip = (p, d, c, z) => { const a = Math.atan2(p.y - me[1], p.x - me[0]), k = Math.min(d, R) / R * (RR - 2), x = Math.round(c0 + Math.cos(a) * k - z / 2), y = Math.round(c0 + Math.sin(a) * k - z / 2); box(rx + x * 2 - 2, ry + y * 2 - 2, z * 2 + 4, z * 2 + 4, EDGE); box(rx + x * 2, ry + y * 2, z * 2, z * 2, c); };
   near.filter(o => o.d < R && o.d > 1).slice(0, 30).reverse().forEach((o, i, a) => blip(o.p, o.d, art.CAT[o.p.cat][1], i >= a.length - 3 ? 3 : 2)); if (q && td > 60) blip(q, td, YEL, 3);
   box(rx + 48, ry + 2, 8, 8, EDGE); box(rx + 50, ry + 4, 4, 4, "#ff6f93"); box(rx + 50, ry + 50, 4, 4, PINK);
+  let over = null; if (lift) { over = new Uint8Array(LW * LW); for (let j = 0; j < LW; j++) for (let i = 0; i < LW; i++) { const o = L0 + j * BW + i, p = j * LW + i; over[p] = buf[o] === plain[p] ? 255 : buf[o]; buf[o] = plain[p]; } }
   right("1.5 KM · N UP", mx + mw - 6, ry + 109, "p6", CY, EDGE);
   /* when the position was taken */
   const st = fixT ? (guess && pos ? "LAST FIX " : "YOU, ") + hm(fixT) : "NO LOCATION"; const sw = tw(st, "p6") + 12; box(mx + 4, my + mh - 18, sw, 14, "#23467e"); box(mx + 5, my + mh - 17, sw - 2, 12, "#020812"); text(st, mx + 10, my + mh - 14, "p6", !fixT || guess ? YEL : GRN);
@@ -109,11 +113,11 @@ function core({ art, tiles, pins, plan, stations, city, pos, fixT, estimated, no
   const ny = my + mh + 6; frame(10, ny, W - 20, 122, NAVY); const top = near.slice(0, 3);
   top.forEach((o, i) => { const y = ny + 1 + i * 40; if (i) for (let x = 14; x < W - 14; x += 4) box(x, y, 2, 2, "#1e3c70"); badge(o.p.cat, 17, y + 9, 1.5); const d = fmtD(o.d); right(d, W - 16, y + 9, "p8", YEL); right(dir(me, [o.p.x, o.p.y]), W - 16, y + 23, "p8", YEL); text(cut(o.p.n, "v20", W - 134), 45, y + 3, "v20", CREAM); text(cut(art.CAT[o.p.cat][0] + " · " + o.p.note, "v15", W - 124), 45, y + 23, "v15", MUT); });
   if (!top.length) text("Nothing here for this filter yet.", 24, ny + 52, "v17", MUT);
-  return { buf, pal, w: BW, h: BH, top: top.map(o => o.p), target: q, nextChange: Math.min(cur ? cur.e : Infinity, next ? next.s : Infinity), palN: pal.length };
+  return { buf, pal, w: BW, h: BH, over: over && { buf: over, pal, w: LW, h: LW, clear: 255 }, top: top.map(o => o.p), target: q, nextChange: Math.min(cur ? cur.e : Infinity, next ? next.s : Infinity), palN: pal.length };
 }
 /* 8-bit PNG, written straight from the dots. The picture is big flat blocks, so matching the dot to the left and the row above is enough: about 100 KB
    instead of 1.7 MB, which matters because iOS stops a widget that uses more than about 30 MB. Returns base64. */
-function png({ buf, pal, w, h }) {
+function png({ buf, pal, w, h, clear }) {
   const A = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/", T = new Uint32Array(256); for (let i = 0; i < 256; i++) { let c = i; for (let k = 0; k < 8; k++) c = c & 1 ? c >>> 1 ^ 0xedb88320 : c >>> 1; T[i] = c >>> 0; }
   let o = new Uint8Array(1 << 17), n = 0, bits = 0, bn = 0; const put = v => { if (n === o.length) { const q = new Uint8Array(n * 2); q.set(o); o = q; } o[n++] = v; }, u32 = v => { put(v >>> 24); put(v >>> 16 & 255); put(v >>> 8 & 255); put(v & 255); };
   const chunk = (name, body) => { const at = n; u32(0); const s = n; for (const ch of name) put(ch.charCodeAt(0)); body(); const len = n - s - 4; let c = 0xffffffff; for (let i = s; i < n; i++) c = T[(c ^ o[i]) & 255] ^ c >>> 8; u32((c ^ 0xffffffff) >>> 0); o[at] = len >>> 24; o[at + 1] = len >>> 16; o[at + 2] = len >>> 8; o[at + 3] = len; };
@@ -124,7 +128,8 @@ function png({ buf, pal, w, h }) {
   const match = (len, d) => { const k = LC[len]; sym(257 + k); lo(len - LB[k], LE[k]); let c = DB.length - 1; while (DB[c] > d) c--; hi(c, 5); lo(d - DB[c], c < 4 ? 0 : (c >> 1) - 1); };
   for (const v of [137, 80, 78, 71, 13, 10, 26, 10]) put(v);
   chunk("IHDR", () => { u32(w); u32(h); put(8); put(3); put(0); put(0); put(0); });
-  chunk("PLTE", () => pal.forEach(c => { const v = parseInt(c.slice(1), 16); put(v >> 16); put(v >> 8 & 255); put(v & 255); }));
+  chunk("PLTE", () => (clear ? [...pal, ...Array(clear + 1 - pal.length).fill("#000000")] : pal).forEach(c => { const v = parseInt(c.slice(1), 16); put(v >> 16); put(v >> 8 & 255); put(v & 255); }));
+  if (clear) chunk("tRNS", () => { for (let i = 0; i < clear; i++) put(255); put(0); });
   chunk("IDAT", () => { put(0x78); put(1); lo(1, 1); lo(1, 2); let a = 1, b = 0;
     for (let y = 0; y < h; y++) { const r = y * w; let m = 0; b += a; /* the filter byte, 0 */ for (let x = 0; x < w; x++) { a += buf[r + x]; b += a; if (++m === 3000) { a %= 65521; b %= 65521; m = 0; } } a %= 65521; b %= 65521;
       sym(0); let x = 0; while (x < w) { let l1 = 0, l2 = 0; const mx = Math.min(258, w - x), p = r + x; if (x) while (l1 < mx && buf[p + l1] === buf[p - 1]) l1++; if (y) while (l2 < mx && buf[p + l2] === buf[p + l2 - w]) l2++; if (l2 >= 3 && l2 >= l1) { match(l2, w + 1); x += l2; } else if (l1 >= 3) { match(l1, 1); x += l1; } else { sym(buf[p]); x++; } } }
@@ -175,27 +180,31 @@ if (typeof ListWidget !== "undefined") await (async () => {
   const scr = Math.min(Device.screenSize().width, Device.screenSize().height), given = /^(\d{3})x(\d{3})$/.exec(args.widgetParameter || ""), nk = ({ 375: 329, 390: 338, 402: 345, 414: 360, 420: 353, 428: 364, 430: 364, 440: 372 }[scr] || 338) / 338;
   const size = given ? [+given[1], +given[2]] : scr === 393 ? [355, 541] : [Math.round(338 * nk), Math.round(550 * nk)], [W, H] = size, mh = (H - 224) & ~1, mw = (W - 20) & ~1;
   const tiles = await tilesFor(here[0], here[1]); step("tiles " + Object.keys(tiles).length);
-  const pic = core({ art, tiles, pins: D.pins, plan: D.plan, city, pos, fixT: pos && use.t, estimated: pos && !isNew && now - use.t > 20 * 6e4, now, filter: st.filter, size });
+  const has = n => { try { const pic = f => { const c = new DrawContext(); c.size = new Size(24, 24); c.opaque = true; c.setFillColor(new Color("#808080")); c.fillRect(new Rect(0, 0, 24, 24)); c.setFont(new Font(f, 20)); c.setTextColor(new Color("#ffffff")); c.drawTextInRect("8", new Rect(0, 0, 24, 24)); return Data.fromPNG(c.getImage()).toBase64String(); }; return pic(n) !== pic("NoSuchFontHere"); } catch (e) { return false; } };
+  const smooth = has("TripRadarS00") && has("TripRadarE19"); /* the 20 frames a second fonts (profile of Dec 31); without them the older one-a-second fonts are used */
+  const pic = core({ art, tiles, pins: D.pins, plan: D.plan, city, pos, fixT: pos && use.t, estimated: pos && !isNew && now - use.t > 20 * 6e4, now, filter: st.filter, size, lift: smooth });
 
-  step("drawn"); const pic64 = png(pic); pic.buf = null; step("png " + pic64.length);
+  step("drawn"); const pic64 = png(pic), over64 = pic.over && png(pic.over); pic.buf = null; pic.over = null; step("png " + pic64.length);
   const w = new ListWidget(); w.setPadding(0, 0, 0, 0); w.spacing = 0; w.url = SITE; w.backgroundColor = new Color("#050b1c");
   w.refreshAfterDate = new Date(Math.max(now + 6e4, Math.min(now + 10 * 6e4, pic.nextChange + 1000)));
   w.backgroundImage = Image.fromData(Data.fromBase64String(pic64));
   /* clear pieces laid over the picture, by position */
   const k = 1, sz = (a, b) => new Size(a, b), tap = new Color("#ffffff", .01);
-  const has = n => { try { const pic = f => { const c = new DrawContext(); c.size = new Size(24, 24); c.opaque = true; c.setFillColor(new Color("#808080")); c.fillRect(new Rect(0, 0, 24, 24)); c.setFont(new Font(f, 20)); c.setTextColor(new Color("#ffffff")); c.drawTextInRect("8", new Rect(0, 0, 24, 24)); return Data.fromPNG(c.getImage()).toBase64String(); }; return pic(n) !== pic("NoSuchFontHere"); } catch (e) { return false; } };
-  step("image set"); const live = has("TripRadarSweep"), minute = Math.floor(now / 6e4) * 6e4;
+  step("image set"); const live = smooth || has("TripRadarSweep"), minute = Math.floor(now / 6e4) * 6e4;
   const col = (p, a, b) => { const s = p.addStack(); s.layoutVertically(); s.size = sz(a, b); s.spacing = 0; return s; }, rowS = (p, a, b) => { const s = p.addStack(); s.layoutHorizontally(); s.topAlignContent(); s.size = sz(a, b); s.spacing = 0; return s; };
   const anim = (s, font, cell, color, alpha) => { if (!live) return; const d = s.addDate(new Date(minute)); d.applyTimerStyle(); d.leftAlignText(); d.lineLimit = 1; d.font = new Font(font, cell * 100 * k); d.textColor = new Color(color, alpha); };
+  /* N timers on top of each other, each started 1/N of a second later: together they give N frames a second. Negative spacing is what stacks them */
+  const pile = (box, a) => { box.layoutHorizontally(); box.topAlignContent(); box.spacing = -a; return () => { const c = box.addStack(); c.size = sz(a, a); c.spacing = 0; return c; }; };
+  const layers = (next, name, N, cell, color, alpha) => { for (let k = 0; k < N; k++) { const d = next().addDate(new Date(minute - 6e4 + k * 1000 / N)); d.applyTimerStyle(); d.leftAlignText(); d.lineLimit = 1; d.font = new Font("TripRadar" + name + (k < 10 ? "0" : "") + k, cell * 100); d.textColor = new Color(color, alpha); } };
   const root = col(w, W, H);
   const r1 = rowS(root, W, 36); r1.addSpacer(14 * k); const c1 = col(r1, 8, 36); c1.addSpacer(14 * k); const led = rowS(c1, 8, 8); if (live) anim(led, "TripRadarLed", 2, "#ff3d6e", 1); else { led.backgroundColor = new Color("#ff3d6e"); led.addSpacer(); } c1.addSpacer();
-  { const t = rowS(r1, W - 103, 36); t.addSpacer(60); for (let i = 0; i < 6; i++) { const c = col(t, 30, 36); c.addSpacer(13); const d = c.addDate(new Date(minute - i * 125)); d.applyTimerStyle(); d.leftAlignText(); d.lineLimit = 1; d.font = Font.boldMonospacedSystemFont(9); d.textColor = new Color("#ffffff"); c.addSpacer(); } t.addSpacer(); } const c2 = col(r1, 70, 36); c2.addSpacer(14 * k); const tm = rowS(c2, 70, 12), z = (city === "sh" ? 8 : 9) * 36e5, dayMs = 864e5, mid = Math.floor((now + z) / dayMs) * dayMs - z,
+  r1.addSpacer(W - 103); const c2 = col(r1, 70, 36); c2.addSpacer(14 * k); const tm = rowS(c2, 70, 12), z = (city === "sh" ? 8 : 9) * 36e5, dayMs = 864e5, mid = Math.floor((now + z) / dayMs) * dayMs - z,
     clock = tm.addDate(new Date(now - mid < 36e5 ? mid - dayMs : mid)); /* a timer that started at midnight is a clock that ticks by itself. In the first hour it counts from the day before (24:05:10), else iOS would drop the hour */ clock.applyTimerStyle(); clock.leftAlignText(); clock.font = live ? new Font("PressStart2P-Regular", 8 * k) : Font.boldMonospacedSystemFont(10 * k); clock.textColor = new Color("#5cff9d"); clock.lineLimit = 1; clock.minimumScaleFactor = .5; tm.addSpacer(); c2.addSpacer(); r1.addSpacer();
   rowS(root, W, 52).addSpacer();
   const map = rowS(root, W, mh), a = col(map, 90, mh); a.addSpacer(6 * k);
   for (const [id, name] of [["food", "Food"], ["cafe", "Cafes"]]) { const r = rowS(a, 90, 36); r.addSpacer(16 * k); const b = r.addStack(); b.size = sz(74, 36); b.backgroundColor = tap; b.addSpacer(); if (b.setAction) b.setAction(st.filter === id ? "Show everything" : "Show " + name, { id }); a.addSpacer(6 * k); } a.addSpacer();
-  const m = col(map, mw - 190, mh); m.addSpacer(mh / 2 - 44); const pr = rowS(m, mw - 190, 88); pr.addSpacer(mw / 2 - 124); anim(rowS(pr, 88, 88), "TripRadarPulse", 2, "#ff3d6e", .85); pr.addSpacer(); m.addSpacer();
-  const c = col(map, W - mw + 100, mh); c.addSpacer(6 * k); const rd = rowS(c, 104, 104); rd.backgroundColor = tap; if (live) anim(rd, "TripRadarSweep", 2, "#5cff9d", .6); else rd.addSpacer(); if (rd.setAction) rd.setAction("Update my position", { id: "radar" }); c.addSpacer();
+  const m = col(map, mw - 190, mh); m.addSpacer(mh / 2 - 44); const pr = rowS(m, mw - 190, 88); pr.addSpacer(mw / 2 - 124); { const pb = rowS(pr, 88, 88); if (smooth) layers(pile(pb, 88), "P", 8, 2, "#ff3d6e", .85); else anim(pb, "TripRadarPulse", 2, "#ff3d6e", .85); } pr.addSpacer(); m.addSpacer();
+  const c = col(map, W - mw + 100, mh); c.addSpacer(6 * k); const rd = rowS(c, 104, 104); rd.backgroundColor = tap; if (smooth) { const next = pile(rd, 104); layers(next, "S", 20, 2, "#3aa171", 1); layers(next, "E", 20, 2, "#06142e", 1); const o = next().addImage(Image.fromData(Data.fromBase64String(over64))); o.imageSize = sz(104, 104); } else if (live) anim(rd, "TripRadarSweep", 2, "#5cff9d", .6); else rd.addSpacer(); if (rd.setAction) rd.setAction("Update my position", { id: "radar" }); c.addSpacer();
   rowS(root, W, 6).addSpacer();
   /* China shifts map positions by about 500 m (GCJ-02). Amap's route links take only its own positions, so ours are converted first */
   const gcj=(la,ln)=>{const P=Math.PI,x=ln-105,y=la-35,S=Math.sin,w=t=>(20*S(6*x*P)+20*S(2*x*P))*2/3+(20*S(t*P)+40*S(t/3*P))*2/3;let a=-100+2*x+3*y+.2*y*y+.1*x*y+.2*Math.sqrt(Math.abs(x))+w(y)+(160*S(y/12*P)+320*S(y*P/30))*2/3,b=300+x+2*y+.1*x*x+.1*x*y+.1*Math.sqrt(Math.abs(x))+w(x)+(150*S(x/12*P)+300*S(x/30*P))*2/3;const r=la/180*P,m=1-.00669342162296594323*S(r)**2,s=Math.sqrt(m);return [la+a*180/(6378245*(1-.00669342162296594323)/(m*s)*P),ln+b*180/(6378245/s*Math.cos(r)*P)].map(v=>+v.toFixed(6))};
@@ -203,5 +212,5 @@ if (typeof ListWidget !== "undefined") await (async () => {
   /* a see-through picture takes the taps; a stack with only a colour lets them fall through to the widget's own link */
   const clear = (() => { const c = new DrawContext(); c.size = new Size(W, 40); c.opaque = false; c.respectScreenScale = false; c.setFillColor(new Color("#ffffff", .01)); c.fillRect(new Rect(0, 0, W, 40)); return c.getImage(); })();
   for (let i = 0; i < 3; i++) { const r = rowS(root, W, 40); const t = pic.top[i]; if (!t) { r.addSpacer(); continue; } const m = r.addImage(clear); m.imageSize = sz(W, 40); m.applyFillingContentMode(); m.url = go(t); r.url = go(t); } root.addSpacer();
-  step("laid out, motion fonts " + (live ? "on" : "missing")); Script.setWidget(w); step("done"); if (config.runsInApp) { if (w.presentExtraLargePortrait) await w.presentExtraLargePortrait(); else await w.presentLarge(); }
+  step("laid out, motion fonts " + (smooth ? "smooth" : live ? "on" : "missing")); Script.setWidget(w); step("done"); if (config.runsInApp) { if (w.presentExtraLargePortrait) await w.presentExtraLargePortrait(); else await w.presentLarge(); }
 })();
