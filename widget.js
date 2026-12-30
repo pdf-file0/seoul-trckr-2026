@@ -4,8 +4,8 @@
 const SITE = "https://pdf-file0.github.io/seoul-trckr-2026/";
 
 /* ================= core: draws the still picture ================= */
-function core({ art, tiles, pins, plan, stations, city, pos, fixT, estimated, now, filter }) {
-  const S = 3, W = 338, H = 550, BW = W * S, BH = H * S, buf = new Uint8Array(BW * BH), pal = [], pi = {};
+function core({ art, tiles, pins, plan, stations, city, pos, fixT, estimated, now, filter, size = [338, 550] }) {
+  const S = 3, [W, H] = size, BW = W * S, BH = H * S, buf = new Uint8Array(BW * BH), pal = [], pi = {};
   const C = hex => { if (hex in pi) return pi[hex]; pal.push(hex); return pi[hex] = pal.length - 1; };
   const box = (x, y, w, h, c) => { let x0 = Math.max(clip[0], Math.round(x * S)), x1 = Math.min(clip[2], Math.round((x + w) * S)), y0 = Math.max(clip[1], Math.round(y * S)), y1 = Math.min(clip[3], Math.round((y + h) * S)); const k = C(c); if (x1 > x0) for (let j = y0; j < y1; j++) buf.fill(k, j * BW + x0, j * BW + x1); };
   let clip = [0, 0, BW, BH];
@@ -47,18 +47,18 @@ function core({ art, tiles, pins, plan, stations, city, pos, fixT, estimated, no
   box(0, 0, W, H, INK);
   /* header */
   text(city === "sh" ? "SHANGHAI" : "SEOUL", 28, 14, "p8", "#8fd3ff");
-  const day = MON[lt(now).getUTCMonth()] + " " + lt(now).getUTCDate(); box(196, 9, 132, 20, "#1b3b2a"); box(198, 11, 128, 16, "#020812"); text(day, 203, 15, "p8", GRN);
+  const day = MON[lt(now).getUTCMonth()] + " " + lt(now).getUTCDate(); box(W - 142, 9, 132, 20, "#1b3b2a"); box(W - 140, 11, 128, 16, "#020812"); text(day, W - 135, 15, "p8", GRN);
   /* plan banner */
-  frame(10, 36, 318, 46, NAVY); const tgt = cur || (next && next.s - now < 6 * HR ? next : null), tag = cur ? "NOW" : tgt ? "NEXT" : "FREE", tc = cur ? [PINK, "#ffffff"] : tgt ? [YEL, "#2a1800"] : [GRN, "#002a14"];
+  frame(10, 36, W - 20, 46, NAVY); const tgt = cur || (next && next.s - now < 6 * HR ? next : null), tag = cur ? "NOW" : tgt ? "NEXT" : "FREE", tc = cur ? [PINK, "#ffffff"] : tgt ? [YEL, "#2a1800"] : [GRN, "#002a14"];
   box(12, 38, 52, 42, tc[0]); text(tag, 38 - tw(tag, "p8") / 2, 55, "p8", tc[1]);
   let title = "FREE ROAM", meta = "PICKS BELOW"; const q = tgt && byId[tgt.p], td = q ? dist(me, [q.x, q.y]) : 0;
   if (cur) { title = cur.l; meta = "UNTIL " + hm(cur.e) + (next && next.s - cur.e < 4 * HR ? " · THEN " + byId[next.p].n : ""); }
   else if (tgt) { title = tgt.l; meta = hm(tgt.s) + (td > 60 ? " · " + fmtD(td) + " " + dir(me, [q.x, q.y]) : " · YOU ARE HERE"); }
   else if (next) meta = "NEXT PLAN " + MON[lt(next.s).getUTCMonth()] + " " + lt(next.s).getUTCDate() + " " + hm(next.s);
-  text(cut(title.toUpperCase(), "v20", 252), 71, 40, "v20", CREAM); text(cut(meta, "v17", 252), 71, 61, "v17", CY);
+  text(cut(title.toUpperCase(), "v20", W - 86), 71, 40, "v20", CREAM); text(cut(meta, "v17", W - 86), 71, 61, "v17", CY);
 
   /* map: tiles of 192 art pixels, 10 m each, drawn 2 points wide */
-  const mx = 10, my = 88, mw = 318, mh = 326, AW = mw / 2, AH = mh / 2, ox = Math.round(me[0] / 10) - Math.floor(AW / 2), oy = Math.round(me[1] / 10) - Math.floor(AH / 2), labels = [];
+  const mx = 10, my = 88, mw = (W - 20) & ~1, mh = (H - 224) & ~1, AW = mw / 2, AH = mh / 2, ox = Math.round(me[0] / 10) - Math.floor(AW / 2), oy = Math.round(me[1] / 10) - Math.floor(AH / 2), labels = [];
   const tp = art.meta.pal.map(c => C("#" + c.map(v => v.toString(16).padStart(2, "0")).join("")));
   clip = [mx * S, my * S, (mx + mw) * S, (my + mh) * S]; box(mx, my, mw, mh, "#12264e");
   for (const [key, t] of Object.entries(tiles)) { if (!t) continue; const [tx, ty] = key.split("_").map(Number), nl = t.indexOf("\n"), code = t.slice(0, nl); let i = 0, n = 0;
@@ -106,9 +106,9 @@ function core({ art, tiles, pins, plan, stations, city, pos, fixT, estimated, no
   text("© OSM", mx + mw - tw("© OSM", "v15") - 4, my + mh - 15, "v15", "#7f9fcc", EDGE);
   clip = [0, 0, BW, BH];
   /* nearest three */
-  frame(10, 420, 318, 122, NAVY); const top = near.slice(0, 3);
-  top.forEach((o, i) => { const y = 421 + i * 40; if (i) for (let x = 14; x < 324; x += 4) box(x, y, 2, 2, "#1e3c70"); badge(o.p.cat, 17, y + 9, 1.5); const d = fmtD(o.d); right(d, 322, y + 9, "p8", YEL); right(dir(me, [o.p.x, o.p.y]), 322, y + 23, "p8", YEL); text(cut(o.p.n, "v20", 204), 45, y + 3, "v20", CREAM); text(cut(art.CAT[o.p.cat][0] + " · " + o.p.note, "v15", 214), 45, y + 23, "v15", MUT); });
-  if (!top.length) text("Nothing here for this filter yet.", 24, 472, "v17", MUT);
+  const ny = my + mh + 6; frame(10, ny, W - 20, 122, NAVY); const top = near.slice(0, 3);
+  top.forEach((o, i) => { const y = ny + 1 + i * 40; if (i) for (let x = 14; x < W - 14; x += 4) box(x, y, 2, 2, "#1e3c70"); badge(o.p.cat, 17, y + 9, 1.5); const d = fmtD(o.d); right(d, W - 16, y + 9, "p8", YEL); right(dir(me, [o.p.x, o.p.y]), W - 16, y + 23, "p8", YEL); text(cut(o.p.n, "v20", W - 134), 45, y + 3, "v20", CREAM); text(cut(art.CAT[o.p.cat][0] + " · " + o.p.note, "v15", W - 124), 45, y + 23, "v15", MUT); });
+  if (!top.length) text("Nothing here for this filter yet.", 24, ny + 52, "v17", MUT);
   return { buf, pal, w: BW, h: BH, top: top.map(o => o.p), target: q, nextChange: Math.min(cur ? cur.e : Infinity, next ? next.s : Infinity), palN: pal.length };
 }
 /* 8-bit PNG, written straight from the dots. The picture is big flat blocks, so matching the dot to the left and the row above is enough: about 100 KB
@@ -152,7 +152,7 @@ if (typeof ListWidget !== "undefined") await (async () => {
   /* what happened on the last run, step by step, in the Scriptable folder: the last line is where it stopped */
   const T0 = Date.now(), steps = [new Date().toISOString() + " " + (config.runsInWidget ? "widget " + config.widgetFamily : "app") + (act ? " tap " + act.id : "")], logTo = (() => { try { const c = FileManager.iCloud(); return [c, c.joinPath(c.documentsDirectory(), config.runsInWidget ? "trip-radar-log.txt" : "trip-radar-log-app.txt")]; } catch (e) { return null; } })();
   const step = s => { steps.push(((Date.now() - T0) / 1000).toFixed(1) + "s " + s); try { logTo && logTo[0].writeString(logTo[1], steps.join("\n")); } catch (e) {} };
-  step("start");
+  step("start" + (args.widgetParameter ? " " + args.widgetParameter : ""));
 
   /* a new push changes the page's date; then everything saved is read again */
   stamp = read("stamp.txt", ""); fresh = stamp;
@@ -169,31 +169,34 @@ if (typeof ListWidget !== "undefined") await (async () => {
   const city = inCity(use) || (now > Date.UTC(2026, 11, 31, 8, 40) && now < Date.UTC(2027, 0, 3, 8, 0) ? "sh" : "kr"), pos = inCity(use) === city ? [use.la, use.ln] : null, D = data[city], M = art.meta[city];
 
   /* map tiles around you, kept on the phone once loaded */
-  const tilesFor = async (la, ln) => { const x = (ln - M.lng0) * M.kx / 10, y = (M.lat0 - la) * M.ky / 10, T = {}, jobs = []; for (let i = Math.floor((x - 82) / 192); i <= Math.floor((x + 82) / 192); i++) for (let j = Math.floor((y - 84) / 192); j <= Math.floor((y + 84) / 192); j++) { const k = i + "_" + j, n = `w/${city}/${k}.txt`, c = read(n); if (c) T[k] = c; else if (i >= M.range[0] && i <= M.range[2] && j >= M.range[1] && j <= M.range[3]) jobs.push(get(n).then(s => { write(n, s); T[k] = s; }).catch(() => {})); } await Promise.all(jobs); return T; };
+  const tilesFor = async (la, ln) => { const x = (ln - M.lng0) * M.kx / 10, y = (M.lat0 - la) * M.ky / 10, T = {}, jobs = []; for (let i = Math.floor((x - 92) / 192); i <= Math.floor((x + 92) / 192); i++) for (let j = Math.floor((y - 88) / 192); j <= Math.floor((y + 88) / 192); j++) { const k = i + "_" + j, n = `w/${city}/${k}.txt`, c = read(n); if (c) T[k] = c; else if (i >= M.range[0] && i <= M.range[2] && j >= M.range[1] && j <= M.range[3]) jobs.push(get(n).then(s => { write(n, s); T[k] = s; }).catch(() => {})); } await Promise.all(jobs); return T; };
   const p0 = D.pins.find(p => p[0] === "home"), here = pos || (() => { const e = D.plan.find(e => e.s <= now && now < e.e) || [...D.plan].reverse().find(e => e.e <= now && now - e.e < 4 * 36e5), p = (e && D.pins.find(p => p[0] === e.p)) || p0; return [p[4], p[5]]; })();
+  /* the size of a 4x6 widget in points. 393 wide (iPhone 15) is measured with large icons on; with normal icons it is 338x550: type that into the widget's Parameter field */
+  const scr = Math.min(Device.screenSize().width, Device.screenSize().height), given = /^(\d{3})x(\d{3})$/.exec(args.widgetParameter || ""), nk = ({ 375: 329, 390: 338, 402: 345, 414: 360, 420: 353, 428: 364, 430: 364, 440: 372 }[scr] || 338) / 338;
+  const size = given ? [+given[1], +given[2]] : scr === 393 ? [355, 541] : [Math.round(338 * nk), Math.round(550 * nk)], [W, H] = size, mh = (H - 224) & ~1, mw = (W - 20) & ~1;
   const tiles = await tilesFor(here[0], here[1]); step("tiles " + Object.keys(tiles).length);
-  const pic = core({ art, tiles, pins: D.pins, plan: D.plan, city, pos, fixT: pos && use.t, estimated: pos && !isNew && now - use.t > 20 * 6e4, now, filter: st.filter });
+  const pic = core({ art, tiles, pins: D.pins, plan: D.plan, city, pos, fixT: pos && use.t, estimated: pos && !isNew && now - use.t > 20 * 6e4, now, filter: st.filter, size });
 
   step("drawn"); const pic64 = png(pic); pic.buf = null; step("png " + pic64.length);
   const w = new ListWidget(); w.setPadding(0, 0, 0, 0); w.spacing = 0; w.url = SITE; w.backgroundColor = new Color("#050b1c");
   w.refreshAfterDate = new Date(Math.max(now + 6e4, Math.min(now + 10 * 6e4, pic.nextChange + 1000)));
   w.backgroundImage = Image.fromData(Data.fromBase64String(pic64));
-  /* clear pieces laid over the picture, by position. scr: the design is 338 x 550 points, the size on a 393 point wide iPhone */
-  const sw = Math.min(Device.screenSize().width, Device.screenSize().height), k = ({ 375: 329, 390: 338, 393: 338, 402: 345, 414: 360, 420: 353, 428: 364, 430: 364, 440: 372 }[sw] || 338) / 338, sz = (a, b) => new Size(a * k, b * k), tap = new Color("#ffffff", .01);
+  /* clear pieces laid over the picture, by position */
+  const k = 1, sz = (a, b) => new Size(a, b), tap = new Color("#ffffff", .01);
   const has = n => { try { const pic = f => { const c = new DrawContext(); c.size = new Size(24, 24); c.opaque = true; c.setFillColor(new Color("#808080")); c.fillRect(new Rect(0, 0, 24, 24)); c.setFont(new Font(f, 20)); c.setTextColor(new Color("#ffffff")); c.drawTextInRect("8", new Rect(0, 0, 24, 24)); return Data.fromPNG(c.getImage()).toBase64String(); }; return pic(n) !== pic("NoSuchFontHere"); } catch (e) { return false; } };
   step("image set"); const live = has("TripRadarSweep"), minute = Math.floor(now / 6e4) * 6e4;
   const col = (p, a, b) => { const s = p.addStack(); s.layoutVertically(); s.size = sz(a, b); s.spacing = 0; return s; }, rowS = (p, a, b) => { const s = p.addStack(); s.layoutHorizontally(); s.topAlignContent(); s.size = sz(a, b); s.spacing = 0; return s; };
   const anim = (s, font, cell, color, alpha) => { if (!live) return; const d = s.addDate(new Date(minute)); d.applyTimerStyle(); d.leftAlignText(); d.lineLimit = 1; d.font = new Font(font, cell * 100 * k); d.textColor = new Color(color, alpha); };
-  const root = col(w, 338, 550);
-  const r1 = rowS(root, 338, 36); r1.addSpacer(14 * k); const c1 = col(r1, 8, 36); c1.addSpacer(14 * k); const led = rowS(c1, 8, 8); if (live) anim(led, "TripRadarLed", 2, "#ff3d6e", 1); else { led.backgroundColor = new Color("#ff3d6e"); led.addSpacer(); } c1.addSpacer();
-  r1.addSpacer(235 * k); const c2 = col(r1, 70, 36); c2.addSpacer(14 * k); const tm = rowS(c2, 70, 12), clock = tm.addDate(new Date(now)); clock.applyTimeStyle(); clock.font = live ? new Font("PressStart2P-Regular", 8 * k) : Font.boldMonospacedSystemFont(10 * k); clock.textColor = new Color("#5cff9d"); clock.lineLimit = 1; clock.minimumScaleFactor = .5; tm.addSpacer(); c2.addSpacer(); r1.addSpacer();
-  rowS(root, 338, 52).addSpacer();
-  const map = rowS(root, 338, 326), a = col(map, 90, 326); a.addSpacer(6 * k);
+  const root = col(w, W, H);
+  const r1 = rowS(root, W, 36); r1.addSpacer(14 * k); const c1 = col(r1, 8, 36); c1.addSpacer(14 * k); const led = rowS(c1, 8, 8); if (live) anim(led, "TripRadarLed", 2, "#ff3d6e", 1); else { led.backgroundColor = new Color("#ff3d6e"); led.addSpacer(); } c1.addSpacer();
+  r1.addSpacer(W - 103); const c2 = col(r1, 70, 36); c2.addSpacer(14 * k); const tm = rowS(c2, 70, 12), clock = tm.addDate(new Date(now)); clock.applyTimeStyle(); clock.font = live ? new Font("PressStart2P-Regular", 8 * k) : Font.boldMonospacedSystemFont(10 * k); clock.textColor = new Color("#5cff9d"); clock.lineLimit = 1; clock.minimumScaleFactor = .5; tm.addSpacer(); c2.addSpacer(); r1.addSpacer();
+  rowS(root, W, 52).addSpacer();
+  const map = rowS(root, W, mh), a = col(map, 90, mh); a.addSpacer(6 * k);
   for (const [id, name] of [["food", "Food"], ["cafe", "Cafes"]]) { const r = rowS(a, 90, 36); r.addSpacer(16 * k); const b = r.addStack(); b.size = sz(74, 36); b.backgroundColor = tap; b.addSpacer(); if (b.setAction) b.setAction(st.filter === id ? "Show everything" : "Show " + name, { id }); a.addSpacer(6 * k); } a.addSpacer();
-  const m = col(map, 128, 326); m.addSpacer(119 * k); const pr = rowS(m, 128, 88); pr.addSpacer(35 * k); anim(rowS(pr, 88, 88), "TripRadarPulse", 2, "#ff3d6e", .85); pr.addSpacer(); m.addSpacer();
-  const c = col(map, 120, 326); c.addSpacer(6 * k); const rd = rowS(c, 104, 104); rd.backgroundColor = tap; if (live) anim(rd, "TripRadarSweep", 2, "#5cff9d", .6); else rd.addSpacer(); if (rd.setAction) rd.setAction("Update my position", { id: "radar" }); c.addSpacer();
-  rowS(root, 338, 6).addSpacer();
+  const m = col(map, mw - 190, mh); m.addSpacer(mh / 2 - 44); const pr = rowS(m, mw - 190, 88); pr.addSpacer(mw / 2 - 124); anim(rowS(pr, 88, 88), "TripRadarPulse", 2, "#ff3d6e", .85); pr.addSpacer(); m.addSpacer();
+  const c = col(map, W - mw + 100, mh); c.addSpacer(6 * k); const rd = rowS(c, 104, 104); rd.backgroundColor = tap; if (live) anim(rd, "TripRadarSweep", 2, "#5cff9d", .6); else rd.addSpacer(); if (rd.setAction) rd.setAction("Update my position", { id: "radar" }); c.addSpacer();
+  rowS(root, W, 6).addSpacer();
   const go = p => city === "sh" ? `https://uri.amap.com/navigation?to=${p.ln},${p.la},${encodeURIComponent(p.q || p.n)}&mode=walk&coordinate=wgs84&callnative=1&src=triptrkr` : `nmap://route/walk?dlat=${p.la}&dlng=${p.ln}&dname=${encodeURIComponent(p.n)}&appname=seoulwintermap`;
-  for (let i = 0; i < 3; i++) { const r = rowS(root, 338, 40); r.backgroundColor = tap; if (pic.top[i]) r.url = go(pic.top[i]); r.addSpacer(); } root.addSpacer();
+  for (let i = 0; i < 3; i++) { const r = rowS(root, W, 40); r.backgroundColor = tap; if (pic.top[i]) r.url = go(pic.top[i]); r.addSpacer(); } root.addSpacer();
   step("laid out, motion fonts " + (live ? "on" : "missing")); Script.setWidget(w); step("done"); if (config.runsInApp) { if (w.presentExtraLargePortrait) await w.presentExtraLargePortrait(); else await w.presentLarge(); }
 })();
