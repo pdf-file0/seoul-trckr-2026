@@ -684,7 +684,16 @@ function mkRoute(steps,key){let sOff=0,t=0;
   st.len=L;st.s0=sOff;sOff+=L;st.s1=sOff;st.wait=st.wait||0;st.t0=t;t+=st.wait+st.min;st.t1=t;
   if(st.k==='rail')st.stns.forEach((s,i)=>{s.off=st.soff[i];s.xy=st.pts[i]})}
  const lines=steps.filter(s=>s.k==='rail').map(s=>s.line);
- return {steps,len:sOff,min:t,key,summary:lines.length?lines.join(' › '):'WALK'}}
+ return {steps,alt:steps.alt||'',car:steps.some(s=>s.car),len:sOff,min:t,key,summary:lines.length?lines.join(' › '):'WALK'}}
+/* Shanghai: DiDi from the P2 car park, and countdown-night metro that skips East Nanjing Road */
+const carS=(from,to,fn,tn,min,wait,note)=>({k:'rail',car:true,line:'DIDI',col:'#ff9a3c',min,wait,note,stns:[{n:fn,ll:from,stop:true},{n:tn,ll:to,stop:true}]});
+const P2LOT=[31.15355,121.80281];
+if(SH){const alt=(a,b)=>{const m=shRoute([PLACES[a].x,PLACES[a].y],PLACES[b],PLL(a));return m?'METRO INSTEAD: '+m.summary+', about '+m.min+' min. ':''};
+ Object.assign(RT,{
+ 'pvg>home':()=>{const o=[walkS(8,PLL('pvg'),P2LOT,'P2 Car Park, B2, zone N7','T2 arrivals, inside'),carS(P2LOT,PLL('home'),'P2 Car Park B2 N7',PLACES.home.name,55,5,'Order it in the car park, not at the kerb. About ¥111 to ¥192 when checked Dec 30. Driver address: 杨浦区营口路625弄3号')];o.alt=alt('pvg','home')+'Taxi rank: outside T2 gate 25.';return o},
+ 'home>pvg':()=>{const o=[carS(PLL('home'),PLL('pvg'),PLACES.home.name,'Pudong T2 departures',60,8,'Order at 12:20. Set the drop-off to T2 departures (浦东机场T2 出发).')];o.alt=alt('home','pvg');return o},
+ 'home>skydome':()=>shRoute([PLACES.home.x,PLACES.home.y],PLACES.skydome,PLL('home'),0,true).steps,
+ 'skydome>home':()=>{const o=shRoute([PLACES.skydome.x,PLACES.skydome.y],PLACES.home,PLL('skydome'),0,true).steps;o.alt='MISSED THE LAST TRAIN: the car ban ends 01:00. Walk west past South Xizang Rd or wait it out, then DiDi.';return o}})}
 const RC={};
 function routeFor(a,b){const key=a+'>'+b;if(key in RC)return RC[key];let r=null;
  if(RT[key])r=mkRoute(RT[key](),key);else if(RT[b+'>'+a])r=mkRoute(revSteps(RT[b+'>'+a]()),key);
@@ -695,18 +704,19 @@ const ALLSTN=Object.keys(SD).filter(n=>!/Airport|Cargo|Unseo|Yeongjong|Cheongna|
 function nearStn(xy){let b=null,bd=1e12;for(const s of ALLSTN){const q=proj(s[1],s[2]),d=dist(xy,q);if(d<bd){bd=d;b=s}}return {s:b,d:bd}}
 /* Shanghai: real metro routing over the line list in shanghai.js. Ride time from distance (about 35 km/h with stops), 5 min for each change, so times are estimates. */
 const MG=SH&&SHD.metro?(()=>{const at={};SHD.metro.forEach((l,li)=>l[2].forEach((n,i)=>(at[n]=at[n]||[]).push([li,i])));return {at,xy:n=>proj(SD[n][0],SD[n][1])}})():null;
-function metroRoute(A,B){const D=new Map(),F=new Map(),Q=[];const push=(k,d,f)=>{if(d<(D.has(k)?D.get(k):1e9)){D.set(k,d);F.set(k,f);Q.push([d,k])}};
+function metroRoute(A,B,no=[]){const D=new Map(),F=new Map(),Q=[];const push=(k,d,f)=>{if(d<(D.has(k)?D.get(k):1e9)){D.set(k,d);F.set(k,f);Q.push([d,k])}};
  for(const [li,i] of MG.at[A]||[])push(li+':'+i,0,null);
  while(Q.length){let m=0;for(let i=1;i<Q.length;i++)if(Q[i][0]<Q[m][0])m=i;const [d,k]=Q.splice(m,1)[0];if(d>D.get(k))continue;const [li,i]=k.split(':').map(Number),L=SHD.metro[li][2],n=L[i];
   if(n===B){const path=[];for(let x=k;x;x=F.get(x))path.unshift(x.split(':').map(Number));const out=[];for(const [l,j] of path){const s=out[out.length-1];if(s&&s.li===l)s.st.push(SHD.metro[l][2][j]);else out.push({li:l,st:[SHD.metro[l][2][j]]})}return out.filter(s=>s.st.length>1)}
   for(const j of [i-1,i+1])if(L[j])push(li+':'+j,d+dist(MG.xy(n),MG.xy(L[j]))/583+.4,k);
-  for(const [l2,j] of MG.at[n])if(l2!==li)push(l2+':'+j,d+5,k)}return null}
-function shRoute(pos,dest,f,d){const near=xy=>SHD.stn.map(s=>({s,d:dist(xy,proj(s[1],s[2]))})).sort((a,b)=>a.d-b.d)[0],a=near(pos),b=near([dest.x,dest.y]);if(a.s[0]===b.s[0])return null;const M=metroRoute(a.s[0],b.s[0]);if(!M||!M.length)return null;
+  if(!no.includes(n))for(const [l2,j] of MG.at[n])if(l2!==li)push(l2+':'+j,d+5,k)}return null}
+const shut=()=>{const t=now();return (SHD.closed||[]).filter(c=>t>=c[1]&&t<c[2]).map(c=>c[0])};
+function shRoute(pos,dest,f,d,nye){const no=nye?(SHD.closed||[]).map(c=>c[0]):shut();const near=xy=>SHD.stn.filter(s=>!no.includes(s[0])).map(s=>({s,d:dist(xy,proj(s[1],s[2]))})).sort((a,b)=>a.d-b.d)[0],a=near(pos),b=near([dest.x,dest.y]);if(a.s[0]===b.s[0])return null;const M=metroRoute(a.s[0],b.s[0],no);if(!M||!M.length)return null;
  const steps=[walkS(wmin(a.d),f,[a.s[1],a.s[2]],a.s[0]+' Stn','Here')];M.forEach((g,i)=>{const [ln,c]=SHD.metro[g.li],n=g.st.length;let len=0;for(let j=1;j<n;j++)len+=dist(MG.xy(g.st[j-1]),MG.xy(g.st[j]));const st=rail('sub',g.st.map((x,j)=>j&&j<n-1&&n>8?'~'+x:x),Math.max(2,Math.round(len/583+(n-1)*.4)),i?5:4,(i?'Change to '+ln[0]+ln.slice(1).toLowerCase():ln[0]+ln.slice(1).toLowerCase())+', '+(n-1)+' stop'+(n>2?'s':'')+'. Get off at '+g.st[n-1]+'.');st.line=ln;st.col=c;steps.push(st)});
  steps.push(walkS(wmin(b.d),[b.s[1],b.s[2]],[dest.lat,dest.lng],dest.name,b.s[0]+' Stn'));return mkRoute(steps,'m:'+dest.id+':'+a.s[0])}
 function genRoute(pos,dest){const D=[dest.x,dest.y],d=dist(pos,D);if(d>60000)return null;const f=unproj(pos[0],pos[1]);
  if(d<1200)return mkRoute([walkS(wmin(d),f,[dest.lat,dest.lng],dest.name,'Here')],'g:'+dest.id);
- if(MG){const m=shRoute(pos,dest,f,d);if(m)return m}
+ if(MG){const m=shRoute(pos,dest,f,d),c=Math.round(d*1.35/400);if(d<5000&&!shut().length&&[pos,D].every(q=>dist(q,[PLACES.home.x,PLACES.home.y])<5000)&&(!m||m.min>=1.8*(c+5))){const q=mkRoute([carS(f,[dest.lat,dest.lng],'Here',dest.name,Math.max(4,c),5,'Short ride. '+(d<3500?'A share bike takes about '+Math.round(d*1.3/210)+' min.':''))],'c:'+dest.id);if(m)q.alt='METRO INSTEAD: '+m.summary+', about '+m.min+' min.';return q}if(m)return m}
  const a=nearStn(pos),b=nearStn(D);
  if(a.s[0]===b.s[0])return mkRoute([walkS(wmin(d),f,[dest.lat,dest.lng],dest.name,'Here')],'g:'+dest.id);
  const sd=dist(proj(a.s[1],a.s[2]),proj(b.s[1],b.s[2]));
@@ -732,14 +742,14 @@ function liveRoute(pos,nxt,pp,src){
  const ids=[],add=id=>{if(id&&id!==nxt.id&&!ids.includes(id))ids.push(id)};
  add(pp.from);if(pp.cur)add(pp.cur.p);if(pp.prev)add(pp.prev.p);const np=nearestPlace(pos,400);if(np)add(np.id);
  let found=null;
- for(const id of ids){const r=routeFor(id,nxt.id);if(!r)continue;const pr=projectOn(r,pos);if(pr.d<600){found={r,pr};break}}
+ for(const id of ids){const r=routeFor(id,nxt.id);if(!r)continue;const pr=projectOn(r,pos);if(pr.d<(r.car&&r.len>8000&&r.steps[pr.si].car?9000:600)){found={r,pr};break}}
  if(!found){const r=genRoute(pos,nxt);if(!r)return null;found={r,pr:projectOn(r,pos)}}
  const r=found.r;let s=found.pr.s,est=false,p2=pos;
  if(src==='GPS'&&gps&&gps.t){const age=Date.now()-gps.t;
   if(age<45000)gpsProg={key:r.key,s,t:gps.t};
   else if(gpsProg&&gpsProg.key===r.key){const st0=r.steps[stepAt(r,gpsProg.s)];if(st0.k==='rail'){const spd=st0.len/(st0.min*60e3);s=Math.min(st0.s1,gpsProg.s+(Date.now()-gpsProg.t)*spd);est=true;p2=pointAt(r,s)}}}
  return {r,s,pos:p2,est}}
-function mkProg(lv,t){const r=lv.r,s=lv.s,si=stepAt(r,s),st=r.steps[si],along=s-st.s0,left=r.len-s,rem=Math.max(0,r.min-minAt(r,s,si));
+function mkProg(lv,t){const r=lv.r,s=lv.s,s_=stepAt(r,s),si=r.steps[s_].k==='walk'&&r.steps[s_+1]&&r.steps[s_+1].car&&r.steps[s_].s1-s<60?s_+1:s_,st=r.steps[si],along=Math.max(0,s-st.s0),left=r.len-s,rem=Math.max(0,r.min-minAt(r,s,si));
  let state;if(left<60)state='ARRIVED';else if(st.k==='walk')state=(si===0&&along<25)?'LEAVE':'WALK';else state=along<150?'WAIT':'TRAIN';
  let prev=null,cur=null,next=null;
  let pass=null;if(st.k==='rail'){let i=st.stns.findIndex(x=>x.off>=along-(state==='WAIT'?150:60));if(i<0)i=st.stns.length-1;prev=st.stns[i-1]||null;if(!st.stns[i].stop)pass=st.stns[i];
@@ -755,6 +765,8 @@ function buildLegs(lv,nxt,t){
 function bannerFromProg(P,lv,V){
  const st=P.st,dst=V.dest.name,dep=V.ev?V.ev.s-lv.r.min*60e3:null;
  if(P.state==='ARRIVED')return {tag:'HERE',cls:'free',title:dst,meta:'ARRIVED'+(V.ev?' · '+hm(V.ev.s)+' '+V.ev.l:'')};
+ if(st.car&&P.state==='TRAIN')return {tag:'RIDE',cls:'tgt',title:'DIDI → '+st.stns[1].n,meta:'ARR ABOUT '+hm(P.eta)};
+ if(st.car&&P.state==='WAIT')return {tag:'BOOK',cls:'now',title:'ORDER THE DIDI',meta:'TO '+st.stns[1].n+' · ABOUT '+st.min+' MIN · ARR '+hm(P.eta)};
  if(P.state==='TRAIN')return {tag:'TRAIN',cls:'tgt',title:'ON '+st.line,meta:'NEXT STOP '+P.cur.n+(P.pass?' · PASSING '+P.pass.n:P.next?' › '+P.next.n:'')+' · ARR '+hm(P.eta)};
  if(P.state==='WAIT')return {tag:'BOARD',cls:'now',title:st.line+' → '+st.stns[st.stns.length-1].n,meta:'AT '+P.cur.n+(st.wait?' · TRAIN ~'+st.wait+' MIN':'')+' · ARR '+hm(P.eta)};
  if(P.state==='WALK'){const l=st.s1-lv.s;return {tag:'WALK',cls:'now',title:'WALK TO '+(st.toName||dst),meta:fmtD(l)+' · '+wmin(l)+' MIN · ARR '+hm(P.eta)}}
@@ -820,7 +832,7 @@ function setRoutePanel(){setSheet();const V=viewLeg();if(!V||sheetTab!=='route')
  let h='<div class="rtop">'+esc(here?'YOU ARE AT '+V.dest.name.toUpperCase():(V.live?'YOU':V.from.toUpperCase())+' → '+V.dest.name.toUpperCase())+'</div>';
  h+='<div class="rsub">'+(here?'ARRIVED'+(V.ev?' · NEXT '+hm(V.ev.s):''):r.min+' MIN · '+esc(legSummary(V))+(dep&&!(P&&P.state!=='LEAVE')?' · LEAVE '+hm(dep):'')+(arr?' · ARR '+hm(arr):''))+'</div>';
  if(pv>0)h+='<div class="small">Preview: stop '+(pv+1)+' of '+ST.legs.length+'. Tap ME to go back to live.</div>';
- if(P&&P.state==='TRAIN'){h+='<div class="rnow"><div>BEFORE<b>'+esc(P.prev?P.prev.n:'—')+'</b></div><div class="cur">NEXT STOP<b>'+esc(P.cur.n)+'</b></div><div>THEN<b>'+esc(P.next?P.next.n:'—')+'</b></div></div>'}
+ if(P&&P.state==='TRAIN'&&!P.st.car){h+='<div class="rnow"><div>BEFORE<b>'+esc(P.prev?P.prev.n:'—')+'</b></div><div class="cur">NEXT STOP<b>'+esc(P.cur.n)+'</b></div><div>THEN<b>'+esc(P.next?P.next.n:'—')+'</b></div></div>'}
  if(!here)r.steps.forEach((st,si)=>{const cls=P?(si===P.si?' cur':si<P.si?' done':''):'';
   if(st.k==='walk'){h+='<div class="rs'+cls+'" style="--c:#ffd23f"><div class="h"><b>WALK</b><em>'+st.min+' MIN</em></div><div class="d">'+esc((st.fromName||'Here')+' → '+(st.toName||''))+' · '+fmtD(st.len)+'</div></div>';return}
   h+='<div class="rs'+cls+'" style="--c:'+st.col+'"><div class="h"><b>'+esc(st.line)+'</b><em>'+st.min+' MIN'+(st.wait?' + '+st.wait+' WAIT':'')+'</em></div>';
@@ -828,6 +840,7 @@ function setRoutePanel(){setSheet();const V=viewLeg();if(!V||sheetTab!=='route')
   const cn=P&&si===P.si&&P.cur?P.cur.n:null;
   for(const s of st.stns)h+='<div class="stn'+(s.stop?'':' pass')+(cn===s.n?' cur':'')+'">'+esc(s.n)+(s.stop?'':' <small>(passes)</small>')+'</div>';
   h+='</div>'});
+ if(!here&&r.alt)h+='<div class="small" style="margin:8px 0">'+esc(r.alt)+'</div>';
  const p=V.dest;h+='<div class="rend"><h4>AT '+esc(p.name.toUpperCase())+'</h4>';
  if(V.ev)h+='<div class="rev"><span class="t">'+hm(V.ev.s)+'–'+hm(V.ev.e)+'</span><span>'+esc(V.ev.l)+'</span></div>';
  h+='<div class="small">'+esc(p.note)+'</div>'+(here?'':'<div class="row">'+mapBtns(p,r.len<700)+'</div>')+'</div>';
@@ -1144,7 +1157,7 @@ function showPlan(){if(planDay==null)planDay=now();const dk=dayKey(planDay),t=no
  for(const e of evs){const cls=t>=e.s&&t<e.e?' cur':t>=e.e?' past':'';h+='<button class="ev'+cls+'" data-p="'+e.p+'"><span class="t">'+hm(e.s)+'–'+hm(e.e)+'</span><span class="l">'+esc(e.l)+'</span></button>'}
  if(typeof SHD!=='undefined')h+='<h2 style="margin-top:12px">CITY</h2><p class="small">Switches by itself when GPS sees you there.'+(CITY_PIN?' You picked this one by hand.':'')+'</p><div class="chips"><button class="chip'+(SH?'':' on')+'" data-c="kr">SEOUL</button><button class="chip'+(SH?' on':'')+'" data-c="sh">SHANGHAI</button>'+(CITY_PIN?'<button class="chip" data-c="auto">AUTO</button>':'')+(SH?'<button class="chip" id="pHotel">'+(gps?'MY HOTEL IS HERE':'HOTEL: NEEDS GPS')+'</button>':'')+'</div>';
  h+='<h2 style="margin-top:12px">TIME TRAVEL</h2><p class="small">Preview what the tracker shows at another time. Goes back to live by itself after 3 minutes, or tap the clock.</p><div class="chips">';
- const pre=SH?[['LIVE',null],['DEC 31 21:00',T(2026,12,31,21,0)],['JAN 1 10:00',T(2027,1,1,10,0)],['JAN 2 15:30',T(2027,1,2,15,30)],['JAN 3 12:00',T(2027,1,3,12,0)]]:[['LIVE',null],['DEC 21 08:30',T(2026,12,21,8,30)],['DEC 21 11:00',T(2026,12,21,11,0)],['DEC 21 14:00',T(2026,12,21,14,0)],['DEC 21 18:00',T(2026,12,21,18,0)],['CLASS DAY 08:40',T(2026,12,22,8,40)],['CLASS DAY 12:10',T(2026,12,22,12,10)],['CLASS DAY 17:30',T(2026,12,22,17,30)],['SAT DEC 26 14:00',T(2026,12,26,14,0)],['JAN 9 15:00',T(2027,1,9,15,0)]];
+ const pre=SH?[['LIVE',null],['DEC 31 19:50',T(2026,12,31,19,50)],['DEC 31 21:10',T(2026,12,31,21,10)],['JAN 1 00:10',T(2027,1,1,0,10)],['JAN 1 10:30',T(2027,1,1,10,30)],['JAN 2 15:30',T(2027,1,2,15,30)],['JAN 3 12:00',T(2027,1,3,12,0)]]:[['LIVE',null],['DEC 21 08:30',T(2026,12,21,8,30)],['DEC 21 11:00',T(2026,12,21,11,0)],['DEC 21 14:00',T(2026,12,21,14,0)],['DEC 21 18:00',T(2026,12,21,18,0)],['CLASS DAY 08:40',T(2026,12,22,8,40)],['CLASS DAY 12:10',T(2026,12,22,12,10)],['CLASS DAY 17:30',T(2026,12,22,17,30)],['SAT DEC 26 14:00',T(2026,12,26,14,0)],['JAN 9 15:00',T(2027,1,9,15,0)]];
  for(const p of pre)h+='<button class="chip'+((p[1]==null&&simAt==null)||(p[1]!=null&&simAt===p[1])?' on':'')+'" data-t="'+(p[1]==null?'':p[1])+'">'+p[0]+'</button>';
  h+='</div><input type="datetime-local" id="pDT" aria-label="Pick a local time"><div class="row"><button class="pb alt" id="pX">Close</button></div>';
  $('planC').innerHTML=h;$('plan').classList.add('show');
