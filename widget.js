@@ -111,13 +111,26 @@ function core({ art, tiles, pins, plan, stations, city, pos, fixT, estimated, no
   if (!top.length) text("Nothing here for this filter yet.", 24, 472, "v17", MUT);
   return { buf, pal, w: BW, h: BH, top: top.map(o => o.p), target: q, nextChange: Math.min(cur ? cur.e : Infinity, next ? next.s : Infinity), palN: pal.length };
 }
-/* 8-bit bitmap, one byte a dot, so a full-page picture stays small in memory */
-function bmp({ buf, pal, w, h }) {
-  const A = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/", row = (w + 3) & ~3, off = 54 + 1024, size = off + row * h, b = new Uint8Array(size), u = (o, v) => { b[o] = v; b[o + 1] = v >> 8; b[o + 2] = v >> 16; b[o + 3] = v >> 24; };
-  b[0] = 66; b[1] = 77; u(2, size); u(10, off); u(14, 40); u(18, w); u(22, h); b[26] = 1; b[28] = 8; u(34, row * h); u(38, 2835); u(42, 2835); u(46, 256);
-  pal.forEach((c, i) => { const n = parseInt(c.slice(1), 16); b[54 + i * 4] = n; b[55 + i * 4] = n >> 8; b[56 + i * 4] = n >> 16; });
-  for (let y = 0; y < h; y++) b.set(buf.subarray(y * w, y * w + w), off + (h - 1 - y) * row);
-  const out = []; let s = ""; for (let i = 0; i < size; i += 3) { const n = b[i] << 16 | (b[i + 1] || 0) << 8 | (b[i + 2] || 0); s += A[n >> 18] + A[n >> 12 & 63] + (i + 1 < size ? A[n >> 6 & 63] : "=") + (i + 2 < size ? A[n & 63] : "="); if (s.length > 32760) { out.push(s); s = ""; } } out.push(s); return out.join("");
+/* 8-bit PNG, written straight from the dots. The picture is big flat blocks, so matching the dot to the left and the row above is enough: about 100 KB
+   instead of 1.7 MB, which matters because iOS stops a widget that uses more than about 30 MB. Returns base64. */
+function png({ buf, pal, w, h }) {
+  const A = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/", T = new Uint32Array(256); for (let i = 0; i < 256; i++) { let c = i; for (let k = 0; k < 8; k++) c = c & 1 ? c >>> 1 ^ 0xedb88320 : c >>> 1; T[i] = c >>> 0; }
+  let o = new Uint8Array(1 << 17), n = 0, bits = 0, bn = 0; const put = v => { if (n === o.length) { const q = new Uint8Array(n * 2); q.set(o); o = q; } o[n++] = v; }, u32 = v => { put(v >>> 24); put(v >>> 16 & 255); put(v >>> 8 & 255); put(v & 255); };
+  const chunk = (name, body) => { const at = n; u32(0); const s = n; for (const ch of name) put(ch.charCodeAt(0)); body(); const len = n - s - 4; let c = 0xffffffff; for (let i = s; i < n; i++) c = T[(c ^ o[i]) & 255] ^ c >>> 8; u32((c ^ 0xffffffff) >>> 0); o[at] = len >>> 24; o[at + 1] = len >>> 16; o[at + 2] = len >>> 8; o[at + 3] = len; };
+  const lo = (v, k) => { bits |= v << bn; bn += k; while (bn >= 8) { put(bits & 255); bits >>>= 8; bn -= 8; } }, hi = (v, k) => { let r = 0; for (let i = 0; i < k; i++) { r = r << 1 | v & 1; v >>= 1; } lo(r, k); };
+  const sym = v => v < 144 ? hi(48 + v, 8) : v < 256 ? hi(400 + v - 144, 9) : v < 280 ? hi(v - 256, 7) : hi(192 + v - 280, 8);
+  const LB = [3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258], LE = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0], DB = [1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049];
+  const LC = new Uint8Array(259); for (let i = 0, k = 0; i < 259; i++) { while (k < 28 && LB[k + 1] <= i) k++; LC[i] = k; }
+  const match = (len, d) => { const k = LC[len]; sym(257 + k); lo(len - LB[k], LE[k]); let c = DB.length - 1; while (DB[c] > d) c--; hi(c, 5); lo(d - DB[c], c < 4 ? 0 : (c >> 1) - 1); };
+  for (const v of [137, 80, 78, 71, 13, 10, 26, 10]) put(v);
+  chunk("IHDR", () => { u32(w); u32(h); put(8); put(3); put(0); put(0); put(0); });
+  chunk("PLTE", () => pal.forEach(c => { const v = parseInt(c.slice(1), 16); put(v >> 16); put(v >> 8 & 255); put(v & 255); }));
+  chunk("IDAT", () => { put(0x78); put(1); lo(1, 1); lo(1, 2); let a = 1, b = 0;
+    for (let y = 0; y < h; y++) { const r = y * w; let m = 0; b += a; /* the filter byte, 0 */ for (let x = 0; x < w; x++) { a += buf[r + x]; b += a; if (++m === 3000) { a %= 65521; b %= 65521; m = 0; } } a %= 65521; b %= 65521;
+      sym(0); let x = 0; while (x < w) { let l1 = 0, l2 = 0; const mx = Math.min(258, w - x), p = r + x; if (x) while (l1 < mx && buf[p + l1] === buf[p - 1]) l1++; if (y) while (l2 < mx && buf[p + l2] === buf[p + l2 - w]) l2++; if (l2 >= 3 && l2 >= l1) { match(l2, w + 1); x += l2; } else if (l1 >= 3) { match(l1, 1); x += l1; } else { sym(buf[p]); x++; } } }
+    sym(256); if (bn) lo(0, 8 - bn); u32((b * 65536 + a) >>> 0); });
+  chunk("IEND", () => {});
+  let s = ""; for (let i = 0; i < n; i += 3) { const v = o[i] << 16 | (i + 1 < n ? o[i + 1] : 0) << 8 | (i + 2 < n ? o[i + 2] : 0); s += A[v >> 18] + A[v >> 12 & 63] + (i + 1 < n ? A[v >> 6 & 63] : "=") + (i + 2 < n ? A[v & 63] : "="); } return s;
 }
 /* pins and plan, read out of the app's own code */
 function readData(html, js) {
@@ -125,7 +138,7 @@ function readData(html, js) {
   const a = html.indexOf("const H=3600e3"), b = html.indexOf("})();", html.indexOf("(function buildPlan(){")) + 5, EV = new Function("SH", "SHD", html.slice(a, b) + ";return EV"), pick = e => e.map(x => ({ s: x.s, e: x.e, p: x.p, l: x.l }));
   return { kr: { pins: PL, plan: pick(EV(false, SHD)) }, sh: { pins: SHD.pl, plan: pick(EV(true, SHD)) } };
 }
-if (typeof module !== "undefined") module.exports = { core, bmp, readData };
+if (typeof module !== "undefined") module.exports = { core, png, readData };
 
 /* ================= Scriptable ================= */
 if (typeof ListWidget !== "undefined") await (async () => {
@@ -136,30 +149,39 @@ if (typeof ListWidget !== "undefined") await (async () => {
   const st = readJ("state.json", { filter: "all" }), act = args.widgetAction;
   if (act && (act.id === "food" || act.id === "cafe")) { st.filter = st.filter === act.id ? "all" : act.id; write("state.json", JSON.stringify(st)); }
 
+  /* what happened on the last run, step by step, in the Scriptable folder: the last line is where it stopped */
+  const T0 = Date.now(), steps = [new Date().toISOString() + " " + (config.runsInWidget ? "widget " + config.widgetFamily : "app") + (act ? " tap " + act.id : "")], logTo = (() => { try { const c = FileManager.iCloud(); return [c, c.joinPath(c.documentsDirectory(), config.runsInWidget ? "trip-radar-log.txt" : "trip-radar-log-app.txt")]; } catch (e) { return null; } })();
+  const step = s => { steps.push(((Date.now() - T0) / 1000).toFixed(1) + "s " + s); try { logTo && logTo[0].writeString(logTo[1], steps.join("\n")); } catch (e) {} };
+  step("start");
+
   /* a new push changes the page's date; then everything saved is read again */
   let stamp = read("stamp.txt", ""), fresh = stamp;
   try { const r = new Request(SITE + "index.html"); r.method = "HEAD"; r.timeoutInterval = 6; await r.load(); fresh = String(r.response.headers["Last-Modified"] || r.response.headers["last-modified"] || stamp); } catch (e) {}
   if (fresh !== stamp || !read("art.json")) { try { const [h, j, a] = await Promise.all([get("index.html", 20), get("shanghai.js", 20), get("w/art.json", 20)]), d = readData(h, j); write("data.json", JSON.stringify(d)); write("art.json", a); for (const f of fm.listContents(dir)) if (/^w-(kr|sh)-/.test(f)) fm.remove(fm.joinPath(dir, f)); write("stamp.txt", fresh); } catch (e) { console.warn("kept the saved copy: " + e); } }
   const art = readJ("art.json"), data = readJ("data.json"); if (!art || !data) { const w = new ListWidget(); w.addText("Trip radar needs a connection the first time."); Script.setWidget(w); if (config.runsInApp) await w.presentMedium(); return; }
 
+  step("data ready");
   /* where you are: a new fix, else the last one */
   let last = readJ("fix.json", null), isNew = false;
   try { Location.setAccuracyToHundredMeters(); const l = await soon(Location.current(), 9000); last = { la: l.latitude, ln: l.longitude, t: Date.now() }; isNew = true; write("fix.json", JSON.stringify(last)); } catch (e) { console.warn("location: " + e); }
+  step("location " + (isNew ? "new" : last ? "old" : "none"));
   const inCity = l => l && (l.la > 33 && l.la < 38.7 && l.ln > 124.5 && l.ln < 132 ? "kr" : l.la > 30.6 && l.la < 31.9 && l.ln > 120.8 && l.ln < 122.2 ? "sh" : null), use = last && Date.now() - last.t < 3 * 36e5 ? last : null, now = Date.now();
   const city = inCity(use) || (now > Date.UTC(2026, 11, 31, 8, 40) && now < Date.UTC(2027, 0, 3, 8, 0) ? "sh" : "kr"), pos = inCity(use) === city ? [use.la, use.ln] : null, D = data[city], M = art.meta[city];
 
   /* map tiles around you, kept on the phone once loaded */
   const tilesFor = async (la, ln) => { const x = (ln - M.lng0) * M.kx / 10, y = (M.lat0 - la) * M.ky / 10, T = {}, jobs = []; for (let i = Math.floor((x - 82) / 192); i <= Math.floor((x + 82) / 192); i++) for (let j = Math.floor((y - 84) / 192); j <= Math.floor((y + 84) / 192); j++) { const k = i + "_" + j, n = `w/${city}/${k}.txt`, c = read(n); if (c) T[k] = c; else if (i >= M.range[0] && i <= M.range[2] && j >= M.range[1] && j <= M.range[3]) jobs.push(get(n).then(s => { write(n, s); T[k] = s; }).catch(() => {})); } await Promise.all(jobs); return T; };
   const p0 = D.pins.find(p => p[0] === "home"), here = pos || (() => { const e = D.plan.find(e => e.s <= now && now < e.e) || [...D.plan].reverse().find(e => e.e <= now && now - e.e < 4 * 36e5), p = (e && D.pins.find(p => p[0] === e.p)) || p0; return [p[4], p[5]]; })();
-  const pic = core({ art, tiles: await tilesFor(here[0], here[1]), pins: D.pins, plan: D.plan, city, pos, fixT: pos && use.t, estimated: pos && !isNew && now - use.t > 20 * 6e4, now, filter: st.filter });
+  const tiles = await tilesFor(here[0], here[1]); step("tiles " + Object.keys(tiles).length);
+  const pic = core({ art, tiles, pins: D.pins, plan: D.plan, city, pos, fixT: pos && use.t, estimated: pos && !isNew && now - use.t > 20 * 6e4, now, filter: st.filter });
 
+  step("drawn"); const pic64 = png(pic); pic.buf = null; step("png " + pic64.length);
   const w = new ListWidget(); w.setPadding(0, 0, 0, 0); w.spacing = 0; w.url = SITE; w.backgroundColor = new Color("#050b1c");
   w.refreshAfterDate = new Date(Math.max(now + 6e4, Math.min(now + 10 * 6e4, pic.nextChange + 1000)));
-  w.backgroundImage = Image.fromData(Data.fromBase64String(bmp(pic)));
+  w.backgroundImage = Image.fromData(Data.fromBase64String(pic64));
   /* clear pieces laid over the picture, by position. scr: the design is 338 x 550 points, the size on a 393 point wide iPhone */
   const sw = Math.min(Device.screenSize().width, Device.screenSize().height), k = ({ 375: 329, 390: 338, 393: 338, 402: 345, 414: 360, 420: 353, 428: 364, 430: 364, 440: 372 }[sw] || 338) / 338, sz = (a, b) => new Size(a * k, b * k), tap = new Color("#ffffff", .01);
   const has = n => { try { const pic = f => { const c = new DrawContext(); c.size = new Size(24, 24); c.opaque = true; c.setFillColor(new Color("#808080")); c.fillRect(new Rect(0, 0, 24, 24)); c.setFont(new Font(f, 20)); c.setTextColor(new Color("#ffffff")); c.drawTextInRect("8", new Rect(0, 0, 24, 24)); return Data.fromPNG(c.getImage()).toBase64String(); }; return pic(n) !== pic("NoSuchFontHere"); } catch (e) { return false; } };
-  const live = has("TripRadarSweep"), minute = Math.floor(now / 6e4) * 6e4;
+  step("image set"); const live = has("TripRadarSweep"), minute = Math.floor(now / 6e4) * 6e4;
   const col = (p, a, b) => { const s = p.addStack(); s.layoutVertically(); s.size = sz(a, b); s.spacing = 0; return s; }, rowS = (p, a, b) => { const s = p.addStack(); s.layoutHorizontally(); s.topAlignContent(); s.size = sz(a, b); s.spacing = 0; return s; };
   const anim = (s, font, cell, color, alpha) => { if (!live) return; const d = s.addDate(new Date(minute)); d.applyTimerStyle(); d.leftAlignText(); d.lineLimit = 1; d.font = new Font(font, cell * 100 * k); d.textColor = new Color(color, alpha); };
   const root = col(w, 338, 550);
@@ -173,5 +195,5 @@ if (typeof ListWidget !== "undefined") await (async () => {
   rowS(root, 338, 6).addSpacer();
   const go = p => city === "sh" ? `https://uri.amap.com/navigation?to=${p.ln},${p.la},${encodeURIComponent(p.q || p.n)}&mode=walk&coordinate=wgs84&callnative=1&src=triptrkr` : `nmap://route/walk?dlat=${p.la}&dlng=${p.ln}&dname=${encodeURIComponent(p.n)}&appname=seoulwintermap`;
   for (let i = 0; i < 3; i++) { const r = rowS(root, 338, 40); r.backgroundColor = tap; if (pic.top[i]) r.url = go(pic.top[i]); r.addSpacer(); } root.addSpacer();
-  Script.setWidget(w); if (config.runsInApp) { if (w.presentExtraLargePortrait) await w.presentExtraLargePortrait(); else await w.presentLarge(); }
+  step("laid out, motion fonts " + (live ? "on" : "missing")); Script.setWidget(w); step("done"); if (config.runsInApp) { if (w.presentExtraLargePortrait) await w.presentExtraLargePortrait(); else await w.presentLarge(); }
 })();
