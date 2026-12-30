@@ -198,6 +198,8 @@ if (typeof ListWidget !== "undefined") await (async () => {
   const c = col(map, W - mw + 100, mh); c.addSpacer(6 * k); const rd = rowS(c, 104, 104); rd.backgroundColor = tap; if (live) anim(rd, "TripRadarSweep", 2, "#5cff9d", .6); else rd.addSpacer(); if (rd.setAction) rd.setAction("Update my position", { id: "radar" }); c.addSpacer();
   rowS(root, W, 6).addSpacer();
   const go = p => city === "sh" ? `https://uri.amap.com/navigation?to=${p.ln},${p.la},${encodeURIComponent(p.q || p.n)}&mode=walk&coordinate=wgs84&callnative=1&src=triptrkr` : `nmap://route/walk?dlat=${p.la}&dlng=${p.ln}&dname=${encodeURIComponent(p.n)}&appname=seoulwintermap`;
-  for (let i = 0; i < 3; i++) { const r = rowS(root, W, 40); r.backgroundColor = tap; if (pic.top[i]) r.url = go(pic.top[i]); r.addSpacer(); } root.addSpacer();
+  /* a see-through picture takes the taps; a stack with only a colour lets them fall through to the widget's own link */
+  const clear = (() => { const c = new DrawContext(); c.size = new Size(W, 40); c.opaque = false; c.respectScreenScale = false; c.setFillColor(new Color("#ffffff", .01)); c.fillRect(new Rect(0, 0, W, 40)); return c.getImage(); })();
+  for (let i = 0; i < 3; i++) { const r = rowS(root, W, 40); const t = pic.top[i]; if (!t) { r.addSpacer(); continue; } const m = r.addImage(clear); m.imageSize = sz(W, 40); m.applyFillingContentMode(); m.url = go(t); r.url = go(t); } root.addSpacer();
   step("laid out, motion fonts " + (live ? "on" : "missing")); Script.setWidget(w); step("done"); if (config.runsInApp) { if (w.presentExtraLargePortrait) await w.presentExtraLargePortrait(); else await w.presentLarge(); }
 })();
