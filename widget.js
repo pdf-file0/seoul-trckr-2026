@@ -144,7 +144,7 @@ if (typeof module !== "undefined") module.exports = { core, png, readData };
 if (typeof ListWidget !== "undefined") await (async () => {
   const fm = FileManager.local(), dir = fm.joinPath(fm.documentsDirectory(), "trip-radar"); if (!fm.fileExists(dir)) fm.createDirectory(dir, true);
   const path = n => fm.joinPath(dir, n.replace(/\//g, "-")), read = (n, d) => { try { return fm.fileExists(path(n)) ? fm.readString(path(n)) : d; } catch (e) { return d; } }, readJ = (n, d) => { try { return JSON.parse(read(n)); } catch (e) { return d; } }, write = (n, s) => fm.writeString(path(n), s);
-  const get = async (n, t = 10) => { const r = new Request(SITE + n); r.timeoutInterval = t; const s = await r.loadString(); if (r.response.statusCode !== 200) throw new Error(n + " " + r.response.statusCode); return s; };
+  let stamp = "", fresh = ""; const get = async (n, t = 10) => { const r = new Request(SITE + n + "?v=" + encodeURIComponent(fresh || Date.now())); /* the ?v= gets past the 10-minute cache */ r.timeoutInterval = t; const s = await r.loadString(); if (r.response.statusCode !== 200) throw new Error(n + " " + r.response.statusCode); return s; };
   const soon = (p, ms) => Promise.race([p, new Promise((_, no) => Timer.schedule(ms, false, () => no(new Error("slow"))))]);
   const st = readJ("state.json", { filter: "all" }), act = args.widgetAction;
   if (act && (act.id === "food" || act.id === "cafe")) { st.filter = st.filter === act.id ? "all" : act.id; write("state.json", JSON.stringify(st)); }
@@ -155,8 +155,8 @@ if (typeof ListWidget !== "undefined") await (async () => {
   step("start");
 
   /* a new push changes the page's date; then everything saved is read again */
-  let stamp = read("stamp.txt", ""), fresh = stamp;
-  try { const r = new Request(SITE + "index.html"); r.method = "HEAD"; r.timeoutInterval = 6; await r.load(); fresh = String(r.response.headers["Last-Modified"] || r.response.headers["last-modified"] || stamp); } catch (e) {}
+  stamp = read("stamp.txt", ""); fresh = stamp;
+  try { const r = new Request(SITE + "index.html?t=" + Math.floor(Date.now() / 6e4)); r.method = "HEAD"; r.timeoutInterval = 6; await r.load(); fresh = String(r.response.headers["Last-Modified"] || r.response.headers["last-modified"] || stamp); } catch (e) {}
   if (fresh !== stamp || !read("art.json")) { try { const [h, j, a] = await Promise.all([get("index.html", 20), get("shanghai.js", 20), get("w/art.json", 20)]), d = readData(h, j); write("data.json", JSON.stringify(d)); write("art.json", a); for (const f of fm.listContents(dir)) if (/^w-(kr|sh)-/.test(f)) fm.remove(fm.joinPath(dir, f)); write("stamp.txt", fresh); } catch (e) { console.warn("kept the saved copy: " + e); } }
   const art = readJ("art.json"), data = readJ("data.json"); if (!art || !data) { const w = new ListWidget(); w.addText("Trip radar needs a connection the first time."); Script.setWidget(w); if (config.runsInApp) await w.presentMedium(); return; }
 

@@ -6,7 +6,7 @@
 const URL_ = "https://pdf-file0.github.io/seoul-trckr-2026/widget.js", fm = FileManager.local(), saved = fm.joinPath(fm.documentsDirectory(), "trip-radar-widget.js");
 let code = fm.fileExists(saved) ? fm.readString(saved) : "";
 try {
-  const r = new Request(URL_); r.timeoutInterval = code ? 6 : 20;
+  const r = new Request(URL_ + "?t=" + Math.floor(Date.now() / 6e4)); r.timeoutInterval = code ? 6 : 20;
   const s = await r.loadString();
   if (r.response.statusCode === 200 && s.includes("function core(")) { code = s; fm.writeString(saved, s); }
 } catch (e) { console.warn("Using the saved copy: " + e); }
