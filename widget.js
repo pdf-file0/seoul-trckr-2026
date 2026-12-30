@@ -1,0 +1,177 @@
+/* Trip radar: full-page (4x6) Scriptable widget. The phone holds only a small loader (Trip Radar.js); this file, the pins, the plan and the
+   map tiles all come from GitHub, so a push here updates the widget. Pins and plan are read straight out of index.html (Seoul) and shanghai.js.
+   core() is plain JavaScript with no Scriptable in it, so it can be tested on a computer. */
+const SITE = "https://pdf-file0.github.io/seoul-trckr-2026/";
+
+/* ================= core: draws the still picture ================= */
+function core({ art, tiles, pins, plan, stations, city, pos, fixT, estimated, now, filter }) {
+  const S = 3, W = 338, H = 550, BW = W * S, BH = H * S, buf = new Uint8Array(BW * BH), pal = [], pi = {};
+  const C = hex => { if (hex in pi) return pi[hex]; pal.push(hex); return pi[hex] = pal.length - 1; };
+  const box = (x, y, w, h, c) => { let x0 = Math.max(clip[0], Math.round(x * S)), x1 = Math.min(clip[2], Math.round((x + w) * S)), y0 = Math.max(clip[1], Math.round(y * S)), y1 = Math.min(clip[3], Math.round((y + h) * S)); const k = C(c); if (x1 > x0) for (let j = y0; j < y1; j++) buf.fill(k, j * BW + x0, j * BW + x1); };
+  let clip = [0, 0, BW, BH];
+  const M = art.meta[city], TZ = city === "sh" ? 8 : 9, HR = 36e5;
+  const proj = (la, ln) => [(ln - M.lng0) * M.kx, (M.lat0 - la) * M.ky];
+  const lt = t => new Date(t + TZ * HR), p2 = n => (n < 10 ? "0" : "") + n, hm = t => p2(lt(t).getUTCHours()) + ":" + p2(lt(t).getUTCMinutes());
+  const MON = "JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC".split(" "), dk = t => lt(t).toISOString().slice(0, 10);
+  const COMP = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"], dir = (a, b) => COMP[Math.round(((Math.atan2(b[0] - a[0], a[1] - b[1]) * 180 / Math.PI + 360) % 360) / 45) % 8];
+  const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), fmtD = d => d < 1000 ? Math.round(d / 10) * 10 + " M" : (d / 1000).toFixed(d < 1e4 ? 1 : 0) + " KM";
+
+  /* text */
+  const clean = s => String(s).replace(/[’‘]/g, "'").replace(/\u2013/g, "-").replace(/[^\x20-\x7e·…°₩é—×©]+/g, "").replace(/\(\s*\)/g, "").replace(/^[\s,.]+/, "").replace(/· , /g, "· ");
+  const tw = (s, f) => { let w = 0; for (const ch of clean(s)) { const g = art.FT[f][ch]; if (g) w += g[0]; } return w / S; };
+  const cut = (s, f, max) => { s = clean(s); if (tw(s, f) <= max) return s; while (s && tw(s + "…", f) > max) s = s.slice(0, -1); return s.trimEnd() + "…"; };
+  const text = (s, x, y, f, col, edge) => { // x,y is the top left, in points
+    s = clean(s); const X = Math.round(x * S), Y = Math.round(y * S) - 4, run = (px, k, g) => { for (let i = 1; i < g.length; i += 3) for (let q = -px; q <= px; q++) { const j = Y + g[i] + q; if (j < clip[1] || j >= clip[3]) continue; const a = Math.max(clip[0], cx + g[i + 1] - px), b = Math.min(clip[2], cx + g[i + 1] + g[i + 2] + px); if (b > a) buf.fill(k, j * BW + a, j * BW + b); } };
+    let cx; for (const pass of edge ? [1, 0] : [0]) { cx = X; const k = C(pass ? edge : col); for (const ch of s) { const g = art.FT[f][ch]; if (!g) continue; run(pass ? 4 : 0, k, g); cx += g[0]; } }
+  };
+  const FH = { v15: 15, v17: 17, v20: 20, p6: 6, p8: 8 };
+  const right = (s, x, y, f, col, edge) => text(s, x - tw(s, f), y, f, col, edge);
+  const spr = (rows, colors, x, y, u) => { for (let j = 0; j < rows.length; j++) for (let i = 0; i < rows[j].length; i++) { const c = colors[rows[j][i]]; if (c) box(x + i * u, y + j * u, u, u, c); } };
+
+  const INK = "#050b1c", NAVY = "#0b1838", LINE = "#2b5d9e", CREAM = "#fff4d6", MUT = "#8fb0de", YEL = "#ffd23f", CY = "#6fe0ff", GRN = "#5cff9d", PINK = "#ff3d6e", EDGE = "#040915";
+  const frame = (x, y, w, h, fill) => { box(x, y, w, h, LINE); box(x + 2, y + 2, w - 4, h - 4, fill); };
+  const badge = (cat, x, y, u, ring) => { // 14x16 pin, tip at the bottom
+    const col = (art.CAT[cat] || art.CAT.plan)[1], rim = ring || "#0a0f22";
+    for (let j = 0; j < 14; j++) for (let i = 0; i < 14; i++) { const r = Math.hypot(i - 6.5, j - 6.5); if (r <= 6.9) box(x + i * u, y + j * u, u, u, r > 5.7 ? rim : col); }
+    box(x + 6 * u, y + 14 * u, 2 * u, u, rim); box(x + 7 * u, y + 15 * u, u, u, rim); spr(art.ICON[cat] || art.ICON.plan, { x: "#0a0f22", w: "#ffffff" }, x + 3 * u, y + 3 * u, u);
+  };
+
+  /* what counts for each filter: FOOD, CAFE, or everything you could go to */
+  const ALL = ["food", "cafe", "card", "skin", "shoe", "fit", "brand", "spa", "nature", "fun", "ice", "club"], cats = filter === "all" ? ALL : [filter];
+  const P = pins.map(a => { const q = proj(a[4], a[5]); return { id: a[0], cat: a[1], n: a[2], note: a[3], la: a[4], ln: a[5], q: a[6], x: q[0], y: q[1] }; }), byId = Object.fromEntries(P.map(p => [p.id, p]));
+  const cur = plan.find(e => e.s <= now && now < e.e && byId[e.p]), next = plan.find(e => e.s > now && byId[e.p]);
+  let me = pos ? proj(pos[0], pos[1]) : null, guess = estimated;
+  if (!me) { const e = cur || [...plan].reverse().find(e => e.e <= now && now - e.e < 4 * HR && byId[e.p]), p = e ? byId[e.p] : byId.home || P[0]; me = [p.x, p.y]; guess = true; }
+  const near = P.filter(p => cats.includes(p.cat)).map(p => ({ p, d: dist(me, [p.x, p.y]) })).sort((a, b) => a.d - b.d);
+
+  box(0, 0, W, H, INK);
+  /* header */
+  text(city === "sh" ? "SHANGHAI" : "SEOUL", 28, 14, "p8", "#8fd3ff");
+  const day = MON[lt(now).getUTCMonth()] + " " + lt(now).getUTCDate(); box(196, 9, 132, 20, "#1b3b2a"); box(198, 11, 128, 16, "#020812"); text(day, 203, 15, "p8", GRN);
+  /* plan banner */
+  frame(10, 36, 318, 46, NAVY); const tgt = cur || (next && next.s - now < 6 * HR ? next : null), tag = cur ? "NOW" : tgt ? "NEXT" : "FREE", tc = cur ? [PINK, "#ffffff"] : tgt ? [YEL, "#2a1800"] : [GRN, "#002a14"];
+  box(12, 38, 52, 42, tc[0]); text(tag, 38 - tw(tag, "p8") / 2, 55, "p8", tc[1]);
+  let title = "FREE ROAM", meta = "PICKS BELOW"; const q = tgt && byId[tgt.p], td = q ? dist(me, [q.x, q.y]) : 0;
+  if (cur) { title = cur.l; meta = "UNTIL " + hm(cur.e) + (next && next.s - cur.e < 4 * HR ? " · THEN " + byId[next.p].n : ""); }
+  else if (tgt) { title = tgt.l; meta = hm(tgt.s) + (td > 60 ? " · " + fmtD(td) + " " + dir(me, [q.x, q.y]) : " · YOU ARE HERE"); }
+  else if (next) meta = "NEXT PLAN " + MON[lt(next.s).getUTCMonth()] + " " + lt(next.s).getUTCDate() + " " + hm(next.s);
+  text(cut(title.toUpperCase(), "v20", 252), 71, 40, "v20", CREAM); text(cut(meta, "v17", 252), 71, 61, "v17", CY);
+
+  /* map: tiles of 192 art pixels, 10 m each, drawn 2 points wide */
+  const mx = 10, my = 88, mw = 318, mh = 326, AW = mw / 2, AH = mh / 2, ox = Math.round(me[0] / 10) - Math.floor(AW / 2), oy = Math.round(me[1] / 10) - Math.floor(AH / 2), labels = [];
+  const tp = art.meta.pal.map(c => C("#" + c.map(v => v.toString(16).padStart(2, "0")).join("")));
+  clip = [mx * S, my * S, (mx + mw) * S, (my + mh) * S]; box(mx, my, mw, mh, "#12264e");
+  for (const [key, t] of Object.entries(tiles)) { if (!t) continue; const [tx, ty] = key.split("_").map(Number), nl = t.indexOf("\n"), code = t.slice(0, nl); let i = 0, n = 0;
+    while (i < code.length) { const c = tp[code.charCodeAt(i++) - 97]; let k = 0; while (i < code.length && code.charCodeAt(i) < 58) k = k * 10 + code.charCodeAt(i++) - 48; k = k || 1;
+      while (k) { const col = n % 192, row = (n / 192) | 0, len = Math.min(k, 192 - col), ax = tx * 192 + col - ox, ay = ty * 192 + row - oy;
+        if (ay >= 0 && ay < AH) { const a = Math.max(0, ax), b = Math.min(AW, ax + len); if (b > a) for (let j = 0; j < 2 * S; j++) { const o = ((my + ay * 2) * S + j) * BW + mx * S; buf.fill(c, o + a * 2 * S, o + b * 2 * S); } }
+        n += len; k -= len; } }
+    labels.push(...JSON.parse(t.slice(nl + 1))); }
+  const at = (x, y) => [mx + (x / 10 - ox) * 2, my + (y / 10 - oy) * 2], seen = (p, m) => p[0] > mx - m && p[0] < mx + mw + m && p[1] > my - m && p[1] < my + mh + m;
+  const you = at(me[0], me[1]), taken = [[mx, my, 84, 90], [mx + mw - 114, my, 114, 126], [mx, my + mh - 22, 96, 22], [you[0] - 20, you[1] - 24, 40, 52]], Q = [];
+  const lab = (pri, s, x, y, f, col) => Q.push([pri, s, x, y, f, col]);
+  const seenR = new Set();
+  for (const [k, n, x, y, e] of labels.sort((a, b) => dist(me, [a[2], a[3]]) - dist(me, [b[2], b[3]]))) { const s = at(x, y); if (!seen(s, 10)) continue;
+    if (k[0] === "r") { if (k === "r4" || seenR.has(n)) continue; seenR.add(n); lab({ 0: 7.2, 1: 7.3, 2: 7.7, 3: 8.6 }[k[1]], n, s[0], s[1] - 7, "v15", { 0: "#e9c48e", 1: "#cfe3fb", 2: "#b4d0f2", 3: "#9dbde6" }[k[1]]); }
+    else if (k === "p") lab(7.6, n, s[0], s[1] - 7, "v15", "#7fe0b4"); else if (k === "u") lab(7.6, n, s[0], s[1] - 7, "v15", "#c3b8f5");
+    else if (k === "s") { box(s[0] - 6, s[1] - 6, 12, 12, EDGE); box(s[0] - 4, s[1] - 4, 8, 8, CREAM); box(s[0] - 2, s[1] - 2, 4, 4, "#2f63b8"); lab(5.5, n + (e ? " " + e : ""), s[0], s[1] + 7, "v15", "#cfe6ff"); }
+    else if (k === "l") { const R = art.LSP[e]; for (let j = 0; j < 12; j++) for (let i = 0; i < 12; i++) if ((R[j][i] || ".") !== ".") box(s[0] - 14 + i * 2, s[1] - 18 + j * 2, 6, 6, EDGE); spr(R, art.LCOL, s[0] - 12, s[1] - 16, 2); lab(4.5, n, s[0], s[1] + 11, "v15", "#ffe9b0"); } }
+  /* pins: the closest ones get a full badge, crowded ones shrink to a dot */
+  const used = [[you[0], you[1]]], show = P.filter(p => cats.includes(p.cat) || p.cat === "stay" || p.cat === "school" || p === q).map(p => ({ p, d: dist(me, [p.x, p.y]), s: at(p.x, p.y) })).filter(o => seen(o.s, 12)).sort((a, b) => (b.p === q) - (a.p === q) || a.d - b.d);
+  for (const o of show) { o.dot = used.some(u => Math.abs(u[0] - o.s[0]) < 24 && Math.abs(u[1] - o.s[1]) < 28); if (!o.dot) used.push(o.s); }
+  for (const o of show.reverse()) { const [x, y] = o.s, c = art.CAT[o.p.cat][1]; if (o.dot) { box(x - 4, y - 4, 8, 8, EDGE); box(x - 2, y - 2, 4, 4, c); lab(7.5, o.p.n, x, y + 6, "v15", "#cfe0f5"); } else { badge(o.p.cat, x - 14, y - 32, 2, o.p === q ? "#ffffff" : null); lab(o.p === q ? 1 : 3 + o.d / 5000, o.p.n, x, y + 2, "v17", o.p === q ? YEL : CREAM); } }
+  /* you */
+  const h = lt(now).getUTCHours(), ac = q ? art.AVCAT[q.cat] : null, late = h >= 22 || h < 5, pool = art.AVPOOL[ac === "food" ? (h >= 20 || h < 5 ? "supper" : "food") : ac || (late ? "night" : h < 10 ? "breakfast" : h < 14 || (h > 16 && h < 20) ? "food" : h < 17 ? "cafe" : "supper")], ak = pool[Math.floor(now / 9e5) % pool.length], A = art.AVS[ak];
+  spr(A.r, art.AVP, you[0] - 18, you[1] - 20, 3); const eye = (i, j, a, b) => box(you[0] - 18 + (A.fx + i) * 3, you[1] - 20 + (A.fy + j) * 3, a * 3, b * 3, "#1a0f24"); eye(0, 0, 1, 2); eye(3, 0, 1, 2); eye(1, 2, 2, 1);
+  const yl = guess ? "YOU (PLAN)" : "YOU"; text(yl, you[0] - tw(yl, "p6") / 2, you[1] + 19, "p6", "#ff9ab4", EDGE);
+  /* labels, most important first, none on top of another, kept inside the map */
+  Q.sort((a, b) => a[0] - b[0]);
+  for (const [, s0, x, y, f, col] of Q) { const s = cut(s0, f, 150), w = tw(s, f), hh = FH[f]; if (x < mx - 6 || x > mx + mw + 6) continue; const X = Math.max(mx + 3, Math.min(mx + mw - w - 3, x - w / 2)), b = [X - 2, y, w + 4, hh]; if (y < my + 2 || y + hh > my + mh - 2 || taken.some(t => b[0] < t[0] + t[2] && b[0] + b[2] > t[0] && b[1] < t[1] + t[3] && b[1] + b[3] > t[1])) continue; taken.push(b); text(s, X, y, f, col, EDGE); }
+  /* off-screen target: arrow on the edge */
+  if (q && td > 60) { const s = at(q.x, q.y); if (!seen(s, -8)) { const cx = mx + mw / 2, cy = my + mh / 2, dx = s[0] - cx, dy = s[1] - cy, m = Math.min((mw / 2 - 18) / Math.abs(dx || 1e-6), (mh / 2 - 22) / Math.abs(dy || 1e-6)); let ex = cx + dx * m, ey = cy + dy * m; if (ex > mx + mw - 120 && ey < my + 136) { if (Math.abs(dx) * mh > Math.abs(dy) * mw) ey = my + 144; else ex = mx + mw - 128; } if (ex < mx + 96 && ey < my + 100) { if (Math.abs(dx) * mh > Math.abs(dy) * mw) ey = my + 108; else ex = mx + 104; }
+    const a = Math.atan2(dy, dx); for (const [pad, c] of [[2, EDGE], [0, YEL]]) for (let u = -9; u <= 9; u++) for (let v = -9; v <= 9; v++) { const r = u * Math.cos(a) + v * Math.sin(a), n = Math.abs(-u * Math.sin(a) + v * Math.cos(a)); if (r > -7 - pad && r < 7 + pad && n < (7 + pad - r) * .55 + pad * .4) box(ex + u, ey + v, 1, 1, c); }
+    const l = fmtD(td); text(l, Math.max(mx + 4, Math.min(mx + mw - tw(l, "p6") - 4, ex - tw(l, "p6") / 2)), ey + (ey > cy ? -18 : 12), "p6", YEL, EDGE); } }
+  /* filter buttons */
+  for (const [i, c, l] of [[0, "food", "FOOD"], [1, "cafe", "CAFE"]]) { const y = my + 6 + i * 42, on = filter === c; box(mx + 6, y, 74, 36, on ? "#ffc27a" : "#23467e"); box(mx + 8, y + 2, 72, 34, on ? "#b85300" : "#23467e"); box(mx + 8, y + 2, 70, 32, on ? "#ff8a1f" : "#0d2148"); badge(c, mx + 10, y + 7, 1.5); text(l, mx + 38, y + 14, "p8", on ? "#2a1200" : MUT); }
+  /* radar: still part; the sweep is the motion font on top. North is up, a widget cannot read the compass */
+  const rx = mx + mw - 110, ry = my + 6, N = 52, c0 = 26, RR = 24, R = 1500;
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const r = Math.hypot(i + .5 - c0, j + .5 - c0); if (r > RR + 1) continue; let c = r > RR ? "#8fd3ff" : "#06142e"; if (r <= RR && (Math.abs(r - RR * 2 / 3) < .5 || Math.abs(r - RR / 3) < .5)) c = "#1d4a86"; box(rx + i * 2, ry + j * 2, 2, 2, c); }
+  for (let i = 3; i < RR; i += 2) for (const [a, b] of [[0, -i], [0, i], [-i, 0], [i, 0]]) box(rx + (c0 + a) * 2, ry + (c0 + b) * 2, 2, 2, "#163a6c");
+  const blip = (p, d, c, z) => { const a = Math.atan2(p.y - me[1], p.x - me[0]), k = Math.min(d, R) / R * (RR - 2), x = Math.round(c0 + Math.cos(a) * k - z / 2), y = Math.round(c0 + Math.sin(a) * k - z / 2); box(rx + x * 2 - 2, ry + y * 2 - 2, z * 2 + 4, z * 2 + 4, EDGE); box(rx + x * 2, ry + y * 2, z * 2, z * 2, c); };
+  near.filter(o => o.d < R && o.d > 1).slice(0, 30).reverse().forEach((o, i, a) => blip(o.p, o.d, art.CAT[o.p.cat][1], i >= a.length - 3 ? 3 : 2)); if (q && td > 60) blip(q, td, YEL, 3);
+  box(rx + 48, ry + 2, 8, 8, EDGE); box(rx + 50, ry + 4, 4, 4, "#ff6f93"); box(rx + 50, ry + 50, 4, 4, PINK);
+  right("1.5 KM · N UP", mx + mw - 6, ry + 109, "p6", CY, EDGE);
+  /* when the position was taken */
+  const st = fixT ? (guess && pos ? "LAST FIX " : "YOU, ") + hm(fixT) : "NO LOCATION"; const sw = tw(st, "p6") + 12; box(mx + 4, my + mh - 18, sw, 14, "#23467e"); box(mx + 5, my + mh - 17, sw - 2, 12, "#020812"); text(st, mx + 10, my + mh - 14, "p6", !fixT || guess ? YEL : GRN);
+  text("© OSM", mx + mw - tw("© OSM", "v15") - 4, my + mh - 15, "v15", "#7f9fcc", EDGE);
+  clip = [0, 0, BW, BH];
+  /* nearest three */
+  frame(10, 420, 318, 122, NAVY); const top = near.slice(0, 3);
+  top.forEach((o, i) => { const y = 421 + i * 40; if (i) for (let x = 14; x < 324; x += 4) box(x, y, 2, 2, "#1e3c70"); badge(o.p.cat, 17, y + 9, 1.5); const d = fmtD(o.d); right(d, 322, y + 9, "p8", YEL); right(dir(me, [o.p.x, o.p.y]), 322, y + 23, "p8", YEL); text(cut(o.p.n, "v20", 204), 45, y + 3, "v20", CREAM); text(cut(art.CAT[o.p.cat][0] + " · " + o.p.note, "v15", 214), 45, y + 23, "v15", MUT); });
+  if (!top.length) text("Nothing here for this filter yet.", 24, 472, "v17", MUT);
+  return { buf, pal, w: BW, h: BH, top: top.map(o => o.p), target: q, nextChange: Math.min(cur ? cur.e : Infinity, next ? next.s : Infinity), palN: pal.length };
+}
+/* 8-bit bitmap, one byte a dot, so a full-page picture stays small in memory */
+function bmp({ buf, pal, w, h }) {
+  const A = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/", row = (w + 3) & ~3, off = 54 + 1024, size = off + row * h, b = new Uint8Array(size), u = (o, v) => { b[o] = v; b[o + 1] = v >> 8; b[o + 2] = v >> 16; b[o + 3] = v >> 24; };
+  b[0] = 66; b[1] = 77; u(2, size); u(10, off); u(14, 40); u(18, w); u(22, h); b[26] = 1; b[28] = 8; u(34, row * h); u(38, 2835); u(42, 2835); u(46, 256);
+  pal.forEach((c, i) => { const n = parseInt(c.slice(1), 16); b[54 + i * 4] = n; b[55 + i * 4] = n >> 8; b[56 + i * 4] = n >> 16; });
+  for (let y = 0; y < h; y++) b.set(buf.subarray(y * w, y * w + w), off + (h - 1 - y) * row);
+  const out = []; let s = ""; for (let i = 0; i < size; i += 3) { const n = b[i] << 16 | (b[i + 1] || 0) << 8 | (b[i + 2] || 0); s += A[n >> 18] + A[n >> 12 & 63] + (i + 1 < size ? A[n >> 6 & 63] : "=") + (i + 2 < size ? A[n & 63] : "="); if (s.length > 32760) { out.push(s); s = ""; } } out.push(s); return out.join("");
+}
+/* pins and plan, read out of the app's own code */
+function readData(html, js) {
+  const SHD = new Function(js + ";return SHD")(), i = html.indexOf("const PL=["), PL = new Function(html.slice(i, html.indexOf("\n];", i) + 3) + ";return PL")();
+  const a = html.indexOf("const H=3600e3"), b = html.indexOf("})();", html.indexOf("(function buildPlan(){")) + 5, EV = new Function("SH", "SHD", html.slice(a, b) + ";return EV"), pick = e => e.map(x => ({ s: x.s, e: x.e, p: x.p, l: x.l }));
+  return { kr: { pins: PL, plan: pick(EV(false, SHD)) }, sh: { pins: SHD.pl, plan: pick(EV(true, SHD)) } };
+}
+if (typeof module !== "undefined") module.exports = { core, bmp, readData };
+
+/* ================= Scriptable ================= */
+if (typeof ListWidget !== "undefined") await (async () => {
+  const fm = FileManager.local(), dir = fm.joinPath(fm.documentsDirectory(), "trip-radar"); if (!fm.fileExists(dir)) fm.createDirectory(dir, true);
+  const path = n => fm.joinPath(dir, n.replace(/\//g, "-")), read = (n, d) => { try { return fm.fileExists(path(n)) ? fm.readString(path(n)) : d; } catch (e) { return d; } }, readJ = (n, d) => { try { return JSON.parse(read(n)); } catch (e) { return d; } }, write = (n, s) => fm.writeString(path(n), s);
+  const get = async (n, t = 10) => { const r = new Request(SITE + n); r.timeoutInterval = t; const s = await r.loadString(); if (r.response.statusCode !== 200) throw new Error(n + " " + r.response.statusCode); return s; };
+  const soon = (p, ms) => Promise.race([p, new Promise((_, no) => Timer.schedule(ms, false, () => no(new Error("slow"))))]);
+  const st = readJ("state.json", { filter: "all" }), act = args.widgetAction;
+  if (act && (act.id === "food" || act.id === "cafe")) { st.filter = st.filter === act.id ? "all" : act.id; write("state.json", JSON.stringify(st)); }
+
+  /* a new push changes the page's date; then everything saved is read again */
+  let stamp = read("stamp.txt", ""), fresh = stamp;
+  try { const r = new Request(SITE + "index.html"); r.method = "HEAD"; r.timeoutInterval = 6; await r.load(); fresh = String(r.response.headers["Last-Modified"] || r.response.headers["last-modified"] || stamp); } catch (e) {}
+  if (fresh !== stamp || !read("art.json")) { try { const [h, j, a] = await Promise.all([get("index.html", 20), get("shanghai.js", 20), get("w/art.json", 20)]), d = readData(h, j); write("data.json", JSON.stringify(d)); write("art.json", a); for (const f of fm.listContents(dir)) if (/^w-(kr|sh)-/.test(f)) fm.remove(fm.joinPath(dir, f)); write("stamp.txt", fresh); } catch (e) { console.warn("kept the saved copy: " + e); } }
+  const art = readJ("art.json"), data = readJ("data.json"); if (!art || !data) { const w = new ListWidget(); w.addText("Trip radar needs a connection the first time."); Script.setWidget(w); if (config.runsInApp) await w.presentMedium(); return; }
+
+  /* where you are: a new fix, else the last one */
+  let last = readJ("fix.json", null), isNew = false;
+  try { Location.setAccuracyToHundredMeters(); const l = await soon(Location.current(), 9000); last = { la: l.latitude, ln: l.longitude, t: Date.now() }; isNew = true; write("fix.json", JSON.stringify(last)); } catch (e) { console.warn("location: " + e); }
+  const inCity = l => l && (l.la > 33 && l.la < 38.7 && l.ln > 124.5 && l.ln < 132 ? "kr" : l.la > 30.6 && l.la < 31.9 && l.ln > 120.8 && l.ln < 122.2 ? "sh" : null), use = last && Date.now() - last.t < 3 * 36e5 ? last : null, now = Date.now();
+  const city = inCity(use) || (now > Date.UTC(2026, 11, 31, 8, 40) && now < Date.UTC(2027, 0, 3, 8, 0) ? "sh" : "kr"), pos = inCity(use) === city ? [use.la, use.ln] : null, D = data[city], M = art.meta[city];
+
+  /* map tiles around you, kept on the phone once loaded */
+  const tilesFor = async (la, ln) => { const x = (ln - M.lng0) * M.kx / 10, y = (M.lat0 - la) * M.ky / 10, T = {}, jobs = []; for (let i = Math.floor((x - 82) / 192); i <= Math.floor((x + 82) / 192); i++) for (let j = Math.floor((y - 84) / 192); j <= Math.floor((y + 84) / 192); j++) { const k = i + "_" + j, n = `w/${city}/${k}.txt`, c = read(n); if (c) T[k] = c; else if (i >= M.range[0] && i <= M.range[2] && j >= M.range[1] && j <= M.range[3]) jobs.push(get(n).then(s => { write(n, s); T[k] = s; }).catch(() => {})); } await Promise.all(jobs); return T; };
+  const p0 = D.pins.find(p => p[0] === "home"), here = pos || (() => { const e = D.plan.find(e => e.s <= now && now < e.e) || [...D.plan].reverse().find(e => e.e <= now && now - e.e < 4 * 36e5), p = (e && D.pins.find(p => p[0] === e.p)) || p0; return [p[4], p[5]]; })();
+  const pic = core({ art, tiles: await tilesFor(here[0], here[1]), pins: D.pins, plan: D.plan, city, pos, fixT: pos && use.t, estimated: pos && !isNew && now - use.t > 20 * 6e4, now, filter: st.filter });
+
+  const w = new ListWidget(); w.setPadding(0, 0, 0, 0); w.spacing = 0; w.url = SITE; w.backgroundColor = new Color("#050b1c");
+  w.refreshAfterDate = new Date(Math.max(now + 6e4, Math.min(now + 10 * 6e4, pic.nextChange + 1000)));
+  w.backgroundImage = Image.fromData(Data.fromBase64String(bmp(pic)));
+  /* clear pieces laid over the picture, by position. scr: the design is 338 x 550 points, the size on a 393 point wide iPhone */
+  const sw = Math.min(Device.screenSize().width, Device.screenSize().height), k = ({ 375: 329, 390: 338, 393: 338, 402: 345, 414: 360, 420: 353, 428: 364, 430: 364, 440: 372 }[sw] || 338) / 338, sz = (a, b) => new Size(a * k, b * k), tap = new Color("#ffffff", .01);
+  const has = n => { try { const pic = f => { const c = new DrawContext(); c.size = new Size(24, 24); c.opaque = true; c.setFillColor(new Color("#808080")); c.fillRect(new Rect(0, 0, 24, 24)); c.setFont(new Font(f, 20)); c.setTextColor(new Color("#ffffff")); c.drawTextInRect("8", new Rect(0, 0, 24, 24)); return Data.fromPNG(c.getImage()).toBase64String(); }; return pic(n) !== pic("NoSuchFontHere"); } catch (e) { return false; } };
+  const live = has("TripRadarSweep"), minute = Math.floor(now / 6e4) * 6e4;
+  const col = (p, a, b) => { const s = p.addStack(); s.layoutVertically(); s.size = sz(a, b); s.spacing = 0; return s; }, rowS = (p, a, b) => { const s = p.addStack(); s.layoutHorizontally(); s.topAlignContent(); s.size = sz(a, b); s.spacing = 0; return s; };
+  const anim = (s, font, cell, color, alpha) => { if (!live) return; const d = s.addDate(new Date(minute)); d.applyTimerStyle(); d.leftAlignText(); d.lineLimit = 1; d.font = new Font(font, cell * 100 * k); d.textColor = new Color(color, alpha); };
+  const root = col(w, 338, 550);
+  const r1 = rowS(root, 338, 36); r1.addSpacer(14 * k); const c1 = col(r1, 8, 36); c1.addSpacer(14 * k); const led = rowS(c1, 8, 8); if (live) anim(led, "TripRadarLed", 2, "#ff3d6e", 1); else { led.backgroundColor = new Color("#ff3d6e"); led.addSpacer(); } c1.addSpacer();
+  r1.addSpacer(235 * k); const c2 = col(r1, 70, 36); c2.addSpacer(14 * k); const tm = rowS(c2, 70, 12), clock = tm.addDate(new Date(now)); clock.applyTimeStyle(); clock.font = live ? new Font("PressStart2P-Regular", 8 * k) : Font.boldMonospacedSystemFont(10 * k); clock.textColor = new Color("#5cff9d"); clock.lineLimit = 1; clock.minimumScaleFactor = .5; tm.addSpacer(); c2.addSpacer(); r1.addSpacer();
+  rowS(root, 338, 52).addSpacer();
+  const map = rowS(root, 338, 326), a = col(map, 90, 326); a.addSpacer(6 * k);
+  for (const [id, name] of [["food", "Food"], ["cafe", "Cafes"]]) { const r = rowS(a, 90, 36); r.addSpacer(16 * k); const b = r.addStack(); b.size = sz(74, 36); b.backgroundColor = tap; b.addSpacer(); if (b.setAction) b.setAction(st.filter === id ? "Show everything" : "Show " + name, { id }); a.addSpacer(6 * k); } a.addSpacer();
+  const m = col(map, 128, 326); m.addSpacer(119 * k); const pr = rowS(m, 128, 88); pr.addSpacer(35 * k); anim(rowS(pr, 88, 88), "TripRadarPulse", 2, "#ff3d6e", .85); pr.addSpacer(); m.addSpacer();
+  const c = col(map, 120, 326); c.addSpacer(6 * k); const rd = rowS(c, 104, 104); rd.backgroundColor = tap; if (live) anim(rd, "TripRadarSweep", 2, "#5cff9d", .6); else rd.addSpacer(); if (rd.setAction) rd.setAction("Update my position", { id: "radar" }); c.addSpacer();
+  rowS(root, 338, 6).addSpacer();
+  const go = p => city === "sh" ? `https://uri.amap.com/navigation?to=${p.ln},${p.la},${encodeURIComponent(p.q || p.n)}&mode=walk&coordinate=wgs84&callnative=1&src=triptrkr` : `nmap://route/walk?dlat=${p.la}&dlng=${p.ln}&dname=${encodeURIComponent(p.n)}&appname=seoulwintermap`;
+  for (let i = 0; i < 3; i++) { const r = rowS(root, 338, 40); r.backgroundColor = tap; if (pic.top[i]) r.url = go(pic.top[i]); r.addSpacer(); } root.addSpacer();
+  Script.setWidget(w); if (config.runsInApp) { if (w.presentExtraLargePortrait) await w.presentExtraLargePortrait(); else await w.presentLarge(); }
+})();
