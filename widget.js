@@ -36,8 +36,8 @@ function core({ art, tiles, pins, plan, stations, city, pos, fixT, estimated, no
     box(x + 6 * u, y + 14 * u, 2 * u, u, rim); box(x + 7 * u, y + 15 * u, u, u, rim); spr(art.ICON[cat] || art.ICON.plan, { x: "#0a0f22", w: "#ffffff" }, x + 3 * u, y + 3 * u, u);
   };
 
-  /* what counts for each filter: FOOD, CAFE, or everything you could go to */
-  const ALL = ["food", "cafe", "card", "skin", "shoe", "fit", "brand", "spa", "nature", "fun", "ice", "club"], cats = filter === "all" ? ALL : [filter];
+  /* what counts for each filter: FOOD, CAFE, DESSERT, or everything you could go to */
+  const ALL = ["food", "cafe", "sweet", "card", "skin", "shoe", "fit", "brand", "spa", "nature", "fun", "ice", "club"], cats = filter === "all" ? ALL : [filter];
   const P = pins.map(a => { const q = proj(a[4], a[5]); return { id: a[0], cat: a[1], n: a[2], note: a[3], la: a[4], ln: a[5], q: a[6], x: q[0], y: q[1] }; }), byId = Object.fromEntries(P.map(p => [p.id, p]));
   const cur = plan.find(e => e.s <= now && now < e.e && byId[e.p]), next = plan.find(e => e.s > now && byId[e.p]);
   let me = pos ? proj(pos[0], pos[1]) : null, guess = estimated;
@@ -68,7 +68,7 @@ function core({ art, tiles, pins, plan, stations, city, pos, fixT, estimated, no
         n += len; k -= len; } }
     labels.push(...JSON.parse(t.slice(nl + 1))); }
   const at = (x, y) => [mx + (x / 10 - ox) * 2, my + (y / 10 - oy) * 2], seen = (p, m) => p[0] > mx - m && p[0] < mx + mw + m && p[1] > my - m && p[1] < my + mh + m;
-  const you = at(me[0], me[1]), taken = [[mx, my, 84, 90], [mx + mw - 114, my, 114, 126], [mx, my + mh - 22, 96, 22], [you[0] - 20, you[1] - 24, 40, 52]], Q = [];
+  const you = at(me[0], me[1]), taken = [[mx, my, 84, 132], [mx + mw - 114, my, 114, 126], [mx, my + mh - 22, 96, 22], [you[0] - 20, you[1] - 24, 40, 52]], Q = [];
   const lab = (pri, s, x, y, f, col) => Q.push([pri, s, x, y, f, col]);
   const seenR = new Set();
   for (const [k, n, x, y, e] of labels.sort((a, b) => dist(me, [a[2], a[3]]) - dist(me, [b[2], b[3]]))) { const s = at(x, y); if (!seen(s, 10)) continue;
@@ -88,11 +88,11 @@ function core({ art, tiles, pins, plan, stations, city, pos, fixT, estimated, no
   Q.sort((a, b) => a[0] - b[0]);
   for (const [, s0, x, y, f, col] of Q) { const s = cut(s0, f, 150), w = tw(s, f), hh = FH[f]; if (x < mx - 6 || x > mx + mw + 6) continue; const X = Math.max(mx + 3, Math.min(mx + mw - w - 3, x - w / 2)), b = [X - 2, y, w + 4, hh]; if (y < my + 2 || y + hh > my + mh - 2 || taken.some(t => b[0] < t[0] + t[2] && b[0] + b[2] > t[0] && b[1] < t[1] + t[3] && b[1] + b[3] > t[1])) continue; taken.push(b); text(s, X, y, f, col, EDGE); }
   /* off-screen target: arrow on the edge */
-  if (q && td > 60) { const s = at(q.x, q.y); if (!seen(s, -8)) { const cx = mx + mw / 2, cy = my + mh / 2, dx = s[0] - cx, dy = s[1] - cy, m = Math.min((mw / 2 - 18) / Math.abs(dx || 1e-6), (mh / 2 - 22) / Math.abs(dy || 1e-6)); let ex = cx + dx * m, ey = cy + dy * m; if (ex > mx + mw - 120 && ey < my + 136) { if (Math.abs(dx) * mh > Math.abs(dy) * mw) ey = my + 144; else ex = mx + mw - 128; } if (ex < mx + 96 && ey < my + 100) { if (Math.abs(dx) * mh > Math.abs(dy) * mw) ey = my + 108; else ex = mx + 104; }
+  if (q && td > 60) { const s = at(q.x, q.y); if (!seen(s, -8)) { const cx = mx + mw / 2, cy = my + mh / 2, dx = s[0] - cx, dy = s[1] - cy, m = Math.min((mw / 2 - 18) / Math.abs(dx || 1e-6), (mh / 2 - 22) / Math.abs(dy || 1e-6)); let ex = cx + dx * m, ey = cy + dy * m; if (ex > mx + mw - 120 && ey < my + 136) { if (Math.abs(dx) * mh > Math.abs(dy) * mw) ey = my + 144; else ex = mx + mw - 128; } if (ex < mx + 96 && ey < my + 142) { if (Math.abs(dx) * mh > Math.abs(dy) * mw) ey = my + 150; else ex = mx + 104; }
     const a = Math.atan2(dy, dx); for (const [pad, c] of [[2, EDGE], [0, YEL]]) for (let u = -9; u <= 9; u++) for (let v = -9; v <= 9; v++) { const r = u * Math.cos(a) + v * Math.sin(a), n = Math.abs(-u * Math.sin(a) + v * Math.cos(a)); if (r > -7 - pad && r < 7 + pad && n < (7 + pad - r) * .55 + pad * .4) box(ex + u, ey + v, 1, 1, c); }
     const l = fmtD(td); text(l, Math.max(mx + 4, Math.min(mx + mw - tw(l, "p6") - 4, ex - tw(l, "p6") / 2)), ey + (ey > cy ? -18 : 12), "p6", YEL, EDGE); } }
   /* filter buttons */
-  for (const [i, c, l] of [[0, "food", "FOOD"], [1, "cafe", "CAFE"]]) { const y = my + 6 + i * 42, on = filter === c; box(mx + 6, y, 74, 36, on ? "#ffc27a" : "#23467e"); box(mx + 8, y + 2, 72, 34, on ? "#b85300" : "#23467e"); box(mx + 8, y + 2, 70, 32, on ? "#ff8a1f" : "#0d2148"); badge(c, mx + 10, y + 7, 1.5); text(l, mx + 38, y + 14, "p8", on ? "#2a1200" : MUT); }
+  for (const [i, c, l] of [[0, "food", "FOOD"], [1, "cafe", "CAFE"], [2, "sweet", "DESSERT"]]) { const y = my + 6 + i * 42, on = filter === c; box(mx + 6, y, 74, 36, on ? "#ffc27a" : "#23467e"); box(mx + 8, y + 2, 72, 34, on ? "#b85300" : "#23467e"); box(mx + 8, y + 2, 70, 32, on ? "#ff8a1f" : "#0d2148"); badge(c, mx + 10, y + 7, 1.5); if (l.length > 4) text(l, mx + 35, y + 15, "p6", on ? "#2a1200" : MUT); else text(l, mx + 38, y + 14, "p8", on ? "#2a1200" : MUT); }
   /* radar: still part; the sweep is the motion font on top. North is up, a widget cannot read the compass */
   const rx = mx + mw - 110, ry = my + 6, N = 52, c0 = 26, RR = 24, R = 1500;
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const r = Math.hypot(i + .5 - c0, j + .5 - c0); if (r > RR + 1) continue; let c = r > RR ? "#8fd3ff" : "#06142e"; box(rx + i * 2, ry + j * 2, 2, 2, c); }
@@ -152,7 +152,7 @@ if (typeof ListWidget !== "undefined") await (async () => {
   let stamp = "", fresh = ""; const get = async (n, t = 10) => { const r = new Request(SITE + n + "?v=" + encodeURIComponent(fresh || Date.now())); /* the ?v= gets past the 10-minute cache */ r.timeoutInterval = t; const s = await r.loadString(); if (r.response.statusCode !== 200) throw new Error(n + " " + r.response.statusCode); return s; };
   const soon = (p, ms) => Promise.race([p, new Promise((_, no) => Timer.schedule(ms, false, () => no(new Error("slow"))))]);
   const st = readJ("state.json", { filter: "all" }), act = args.widgetAction;
-  if (act && (act.id === "food" || act.id === "cafe")) { st.filter = st.filter === act.id ? "all" : act.id; write("state.json", JSON.stringify(st)); }
+  if (act && ["food", "cafe", "sweet"].includes(act.id)) { st.filter = st.filter === act.id ? "all" : act.id; write("state.json", JSON.stringify(st)); }
 
   /* what happened on the last run, step by step, in the Scriptable folder: the last line is where it stopped */
   const T0 = Date.now(), steps = [new Date().toISOString() + " " + (config.runsInWidget ? "widget " + config.widgetFamily : "app") + (act ? " tap " + act.id : "")], logTo = (() => { try { const c = FileManager.iCloud(); return [c, c.joinPath(c.documentsDirectory(), config.runsInWidget ? "trip-radar-log.txt" : "trip-radar-log-app.txt")]; } catch (e) { return null; } })();
@@ -202,7 +202,7 @@ if (typeof ListWidget !== "undefined") await (async () => {
     clock = tm.addDate(new Date(now - mid < 36e5 ? mid - dayMs : mid)); /* a timer that started at midnight is a clock that ticks by itself. In the first hour it counts from the day before (24:05:10), else iOS would drop the hour */ clock.applyTimerStyle(); clock.leftAlignText(); clock.font = live ? new Font("PressStart2P-Regular", 8 * k) : Font.boldMonospacedSystemFont(10 * k); clock.textColor = new Color("#5cff9d"); clock.lineLimit = 1; clock.minimumScaleFactor = .5; tm.addSpacer(); c2.addSpacer(); r1.addSpacer();
   rowS(root, W, 52).addSpacer();
   const map = rowS(root, W, mh), a = col(map, 90, mh); a.addSpacer(6 * k);
-  for (const [id, name] of [["food", "Food"], ["cafe", "Cafes"]]) { const r = rowS(a, 90, 36); r.addSpacer(16 * k); const b = r.addStack(); b.size = sz(74, 36); b.backgroundColor = tap; b.addSpacer(); if (b.setAction) b.setAction(st.filter === id ? "Show everything" : "Show " + name, { id }); a.addSpacer(6 * k); } a.addSpacer();
+  for (const [id, name] of [["food", "Food"], ["cafe", "Cafes"], ["sweet", "Desserts"]]) { const r = rowS(a, 90, 36); r.addSpacer(16 * k); const b = r.addStack(); b.size = sz(74, 36); b.backgroundColor = tap; b.addSpacer(); if (b.setAction) b.setAction(st.filter === id ? "Show everything" : "Show " + name, { id }); a.addSpacer(6 * k); } a.addSpacer();
   const m = col(map, mw - 190, mh); m.addSpacer(mh / 2 - 44); const pr = rowS(m, mw - 190, 88); pr.addSpacer(mw / 2 - 124); { const pb = rowS(pr, 88, 88); if (smooth) layers(pile(pb, 88), "P", 8, 2, "#ff3d6e", .85); else anim(pb, "TripRadarPulse", 2, "#ff3d6e", .85); } pr.addSpacer(); m.addSpacer();
   const c = col(map, W - mw + 100, mh); c.addSpacer(6 * k); const rd = rowS(c, 104, 104); rd.backgroundColor = tap; if (smooth) { const next = pile(rd, 104); layers(next, "S", 20, 2, "#3aa171", 1); layers(next, "E", 20, 2, "#06142e", 1); const o = next().addImage(Image.fromData(Data.fromBase64String(over64))); o.imageSize = sz(104, 104); } else if (live) anim(rd, "TripRadarSweep", 2, "#5cff9d", .6); else rd.addSpacer(); if (rd.setAction) rd.setAction("Update my position", { id: "radar" }); c.addSpacer();
   rowS(root, W, 6).addSpacer();

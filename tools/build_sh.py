@@ -89,9 +89,20 @@ plan=[['2026-12-31 18:55','2026-12-31 19:45','pvg','Land at T2, immigration, bag
 ['2026-12-31 20:55','2026-12-31 21:20','home','Check in, drop bags, quick bite nearby. Out again by 21:20'],
 ['2026-12-31 22:15','2027-01-01 00:10','skydome','Countdown: Skyline Dome (ticket not booked) or walk the Bund. Leave by 00:10 for the last metro'],
 ['2027-01-01 00:52','2027-01-01 01:30','home','Hotel'],
-['2027-01-01 10:30','2027-01-01 11:30','jiajia','Xiaolongbao brunch at Jia Jia Tang Bao'],['2027-01-01 12:00','2027-01-01 13:15','yugarden','Yu Garden'],['2027-01-01 13:45','2027-01-01 15:15','bund','Nanjing Road and the Bund by day'],['2027-01-01 16:00','2027-01-01 17:30','shtower','Shanghai Tower deck for sunset'],['2027-01-01 19:00','2027-01-01 20:30','laozx','Dinner at Lao Zheng Xing (book ahead)'],['2027-01-01 21:20','2027-01-01 21:50','home','Hotel'],
-['2027-01-02 10:00','2027-01-02 12:00','fudan','Fudan campus, a short ride from the hotel'],['2027-01-02 12:30','2027-01-02 14:00','daxue','Lunch on Daxue Road'],['2027-01-02 15:15','2027-01-02 17:30','wukang','Wukang Mansion, then Wukang and Anfu Rd'],['2027-01-02 18:30','2027-01-02 20:30','westbund','West Bund ice show and markets'],['2027-01-02 21:50','2027-01-02 22:20','home','Hotel'],
-['2027-01-03 10:00','2027-01-03 11:15','wjc','Late breakfast and last shopping at Wujiaochang'],['2027-01-03 11:40','2027-01-03 12:20','home','Pack, check out, DiDi at 12:20'],['2027-01-03 13:30','2027-01-03 15:50','pvg','CZ6524 15:50 to Dalian, then CZ675 19:30 to Incheon']]
+['2027-01-01 12:30', '2027-01-01 13:20', 'pearlcafe', 'Brunch at the Oriental Pearl cafe. Leave the hotel by 11:35'],
+['2027-01-01 13:30', '2027-01-01 15:45', 'sbm', 'Super Brand Mall, then IFC. Duoyun Books at 15:00 if you get a slot'],
+['2027-01-01 16:00', '2027-01-01 17:20', 'shtower', 'Shanghai Tower deck for sunset'],
+['2027-01-01 17:55', '2027-01-01 18:50', 'xtd', 'Xintiandi lanes and gelato (Dip in or Doiceful)'],
+['2027-01-01 19:20', '2027-01-01 20:25', 'dexing', 'Dinner at De Xing Guan. Arrive by 19:30'],
+['2027-01-01 21:15', '2027-01-01 23:30', 'home', 'DIY facials and white elephant'],
+['2027-01-02 13:00', '2027-01-02 17:35', 'harmaysh', 'Anfu Rd and Wukang Rd: brunch, shops, gelato'],
+['2027-01-02 18:15', '2027-01-02 19:05', 'fuchun', 'Crab roe dumplings at Fu Chun'],
+['2027-01-02 19:40', '2027-01-02 20:50', 'westbund', 'Open slot: West Bund market, or drinks near Anfu Rd'],
+['2027-01-02 21:30', '2027-01-02 23:00', 'zen', 'Massage at Zen (book ahead)'],
+['2027-01-02 23:50', '2027-01-03 00:30', 'home', 'Hotel'],
+['2027-01-03 10:00', '2027-01-03 11:20', 'daxue', 'Cafes on Daxue Rd, by Fudan'],
+['2027-01-03 11:40', '2027-01-03 12:20', 'home', 'Pack, check out, DiDi at 12:20'],
+['2027-01-03 13:30','2027-01-03 15:50','pvg','CZ6524 15:50 to Dalian, then CZ675 19:30 to Incheon']]
 j=lambda o:json.dumps(o,ensure_ascii=False,separators=(',',':'))
 rows=lambda a:'[\n'+',\n'.join(j(x) for x in a)+'\n]'
 open('/home/claude/seoul-trckr-2026/shanghai.js','w').write('''/* Shanghai data for the map and the widget. Coordinates are plain GPS (WGS-84). Numbers copied from Google Maps or Amap in China are shifted by about 500 m: convert them first. Times are Shanghai time. */
